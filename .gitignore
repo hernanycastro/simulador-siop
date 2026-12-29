@@ -1,0 +1,9 @@
+.Rproj.user
+.Rhistory
+.RData
+.Renviron
+*.Rproj
+rsconnect/
+*.xlsx
+*.png
+.DS_Store

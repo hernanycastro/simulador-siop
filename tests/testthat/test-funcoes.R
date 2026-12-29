@@ -1,0 +1,58 @@
+source(file.path("..", "..", "R", "funcoes.R"), encoding = "UTF-8")
+
+# Valores fictícios, usados somente nos testes
+linha <- function(acao, po, desc, dot, emp, liq, pago, sub = "0001") {
+  data.frame(Acao_cod = acao, Subtitulo_cod = sub, PlanoOrcamentario_cod = po,
+             PlanoOrcamentario_desc = desc, loa = dot, loa_mais_credito = dot,
+             empenhado = emp, liquidado = liq, pago = pago)
+}
+PCD <- "Benefício de Prestação Continuada à Pessoa com Deficiência"
+IDOSO <- "Benefício de Prestação Continuada à Pessoa Idosa"
+dados <- rbind(
+  linha("00IN", "0001", PCD, 600, 500, 400, 300),
+  linha("00IN", "0001", PCD, 400, 400, 400, 400),
+  linha("00H5", "0001", IDOSO, 1000, 900, 800, 700),
+  linha("00H5", "0002", "Renda Mensal Vitalícia à Pessoa Idosa", 100, 130, 50, 50),
+  linha("2583", "0000", "Processamento de Dados do BPC", 0, 0, 0, 0),
+  linha("9999", "0001", "Outra ação", 1e6, 1e6, 1e6, 1e6),
+  linha("00H5", "0001", IDOSO, 1e6, 1e6, 1e6, 1e6, sub = "0002")
+)
+
+test_that("o ano é validado", {
+  expect_equal(validar_ano("2024"), 2024L)
+  for (x in list("abc", 2012, ano_atual() + 1, 2024.5, NA, NULL)) {
+    expect_error(validar_ano(x), "Informe um ano")
+  }
+})
+
+test_that("o programa acompanha o PPA", {
+  expect_equal(programa_do_ano(2019), "2037")
+  expect_equal(programa_do_ano(2023), "5031")
+  expect_equal(programa_do_ano(2026), "5131")
+  expect_true(programa_do_ano(2028))
+})
+
+test_that("filtra, soma e calcula percentuais", {
+  r <- calcular_execucao(dados)
+  expect_equal(nrow(r), 4)
+  pcd <- r[r$PlanoOrcamentario_desc == PCD, ]
+  expect_equal(pcd$total_loa_mais_credito, 1000)
+  expect_equal(pcd$perc_empenhado_dotacao, 90)
+  expect_equal(pcd$perc_pago_dotacao, 70)
+  expect_equal(r$perc_pago_dotacao[r$PlanoOrcamentario_cod == "0000"], 0)
+  expect_equal(liquidado_bpc(r), 1600)
+})
+
+test_that("avisa quando não há dados do BPC", {
+  expect_error(calcular_execucao(dados[6, ]), "Não há dados")
+})
+
+test_that("o gráfico omite planos zerados e comporta mais de 110%", {
+  r <- calcular_execucao(dados)
+  expect_false("DATAPREV" %in% dados_grafico(r)$Plano)
+  expect_no_warning(ggplot2::ggplot_build(criar_grafico(r, 2024)))
+})
+
+test_that("valores aparecem no formato brasileiro", {
+  expect_equal(formatar_reais(1234567.8), "R$ 1.234.567,80")
+})

@@ -1,0 +1,100 @@
+# Simulador da Execução Orçamentária do BPC/RMV
+# Para executar: shiny::runApp()
+
+library(shiny)
+
+ui <- fluidPage(
+  lang = "pt-BR",
+  theme = bslib::bs_theme(version = 5, primary = "#2c7bb6"),
+  title = "Simulador BPC/RMV",
+  div(
+    class = "container-xl py-4",
+    h2("Simulador da Execução Orçamentária do BPC/RMV"),
+    p(class = "text-muted", "Dados do SIOP, por Plano Orçamentário"),
+    div(
+      class = "d-flex align-items-end gap-3 mb-3",
+      selectInput("ano", "Ano do exercício",
+                  choices = ano_atual():PRIMEIRO_ANO, width = "180px"),
+      div(class = "mb-3", actionButton("consultar", "Consultar", class = "btn-primary"))
+    ),
+    uiOutput("resultado")
+  )
+)
+
+server <- function(input, output, session) {
+  resultado <- reactiveVal(NULL)
+
+  observeEvent(input$consultar, {
+    resultado(NULL)
+    novo <- tryCatch(
+      withProgress(
+        message = paste("Consultando o SIOP para", input$ano),
+        detail = "Isso pode levar alguns minutos.", value = 0.4, {
+          ano <- validar_ano(input$ano)
+          list(ano = ano, resumo = calcular_execucao(consultar_siop(ano)),
+               gerado_em = Sys.time())
+        }
+      ),
+      error = function(e) list(erro = conditionMessage(e))
+    )
+    resultado(novo)
+  })
+
+  sucesso <- reactive({
+    r <- resultado()
+    req(r, is.null(r$erro))
+    r
+  })
+  grafico <- reactive({
+    r <- sucesso()
+    tryCatch(criar_grafico(r$resumo, r$ano, r$gerado_em),
+             error = function(e) validate(conditionMessage(e)))
+  })
+
+  output$resultado <- renderUI({
+    r <- resultado()
+    if (is.null(r)) {
+      return(p("Escolha o ano e clique em Consultar."))
+    }
+    if (!is.null(r$erro)) {
+      return(div(class = "alert alert-danger", role = "alert",
+                 strong("Não foi possível concluir a consulta. "), r$erro))
+    }
+    indicador <- function(rotulo, valor) {
+      div(class = "col-md-4 mb-3",
+          div(class = "border rounded p-3 h-100",
+              div(class = "text-muted small", rotulo),
+              div(class = "fs-5 fw-bold", formatar_reais(valor))))
+    }
+    tagList(
+      h4(paste("Exercício", r$ano)),
+      div(class = "row",
+          indicador("Dotação atualizada (total)", sum(r$resumo$total_loa_mais_credito)),
+          indicador("Liquidado (total)", sum(r$resumo$total_liquidado)),
+          indicador("Liquidado BPC PCD + BPC Idoso", liquidado_bpc(r$resumo))),
+      plotOutput("grafico", height = "560px"),
+      div(class = "d-flex gap-2 my-3",
+          downloadButton("baixar_png", "Baixar gráfico (PNG)"),
+          downloadButton("baixar_xlsx", "Baixar tabela (XLSX)")),
+      div(class = "table-responsive small", tableOutput("tabela"))
+    )
+  })
+
+  output$grafico <- renderPlot(grafico(), res = 96)
+  output$tabela <- renderTable(tabela_exibicao(sucesso()$resumo),
+                               striped = TRUE, align = "llrrrrrrrr")
+
+  output$baixar_png <- downloadHandler(
+    filename = function() paste0("distribuicao_percentual_gastos_", sucesso()$ano, ".png"),
+    content = function(file) {
+      ggplot2::ggsave(file, grafico(), width = 11, height = 6.2, dpi = 300,
+                      device = "png", bg = "white")
+    }
+  )
+  output$baixar_xlsx <- downloadHandler(
+    filename = function() paste0("liquidado_bpc_", sucesso()$ano, ".xlsx"),
+    content = function(file) writexl::write_xlsx(sucesso()$resumo, file)
+  )
+}
+
+shinyApp(ui, server)
