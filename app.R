@@ -83,7 +83,7 @@ server <- function(input, output, session) {
 
   output$grafico <- renderPlot(grafico(), res = 82)
   output$tabela <- renderTable(tabela_exibicao(sucesso()$resumo),
-                               striped = TRUE, align = "lllrrrrrrrrr")
+                               striped = TRUE, align = "llllrrrrrrrrr")
 
   output$baixar_png <- downloadHandler(
     filename = function() paste0("distribuicao_percentual_gastos_", sucesso()$ano, ".png"),

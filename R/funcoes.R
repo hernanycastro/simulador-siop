@@ -79,7 +79,10 @@ calcular_execucao <- function(dados) {
       Subtitulo_cod %in% SUBTITULOS,
       PlanoOrcamentario_cod %in% PLANOS
     ) |>
-    dplyr::group_by(Acao_cod, Acao_desc, PlanoOrcamentario_cod, PlanoOrcamentario_desc) |>
+    dplyr::group_by(
+      Acao_cod, Acao_desc, PlanoOrcamentario_cod, PlanoOrcamentario_desc,
+      Fonte_cod, Fonte_desc
+    ) |>
     dplyr::summarise(
       total_ploa = sum(ploa, na.rm = TRUE),
       total_loa = sum(loa, na.rm = TRUE),
@@ -236,6 +239,7 @@ tabela_exibicao <- function(resumo) {
   data.frame(
     "Ação" = resumo$Acao_cod,
     "PO" = resumo$PlanoOrcamentario_cod,
+    "Fonte" = resumo$Fonte_cod,
     "Plano Orçamentário" = resumo$PlanoOrcamentario_desc,
     "PLOA" = valor(resumo$total_ploa),
     "LOA" = valor(resumo$total_loa),
