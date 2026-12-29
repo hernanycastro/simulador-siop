@@ -23,7 +23,7 @@ anos <- lapply(arquivos, function(a) {
   resumo$atualizado_em <- NULL
 
   xlsx <- paste0("arquivos/liquidado_bpc_", ano, ".xlsx")
-  writexl::write_xlsx(resumo, file.path("_site", xlsx))
+  salvar_planilha(resumo, file.path("_site", xlsx))
 
   png <- paste0("arquivos/distribuicao_percentual_gastos_", ano, ".png")
   if (nrow(dados_grafico(resumo)) > 0) {
@@ -34,14 +34,16 @@ anos <- lapply(arquivos, function(a) {
   }
 
   valores <- indicadores(resumo)
-  tabela <- tabela_exibicao(resumo)
+  tabela <- function(titulo, dados) {
+    t <- tabela_exibicao(dados)
+    list(titulo = titulo, colunas = names(t), linhas = unname(as.matrix(t)))
+  }
   list(
     ano = ano,
     atualizado_em = format(quando, "%d/%m/%Y às %H:%M", tz = "America/Sao_Paulo"),
     indicadores = data.frame(rotulo = names(valores),
                              valor = vapply(valores, formatar_reais, "")),
-    colunas = names(tabela),
-    linhas = unname(as.matrix(tabela)),
+    tabelas = list(tabela(TITULO_PO, somar_fontes(resumo)), tabela(TITULO_FONTE, resumo)),
     versao = versao,
     xlsx = xlsx,
     png = png

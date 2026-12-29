@@ -22,13 +22,14 @@
   .botoes { display: flex; flex-wrap: wrap; gap: 10px; }
   .botoes a { border: 1px solid #245f8f; color: #245f8f; border-radius: 4px; padding: 8px 16px; text-decoration: none; }
   .botoes a:hover { background: #245f8f; color: #fff; }
-  .unidade { color: #5c636a; font-size: .875rem; margin: 24px 0 4px; }
+  h3 { font-size: 1.1rem; margin: 32px 0 0; }
+  .unidade { color: #5c636a; font-size: .875rem; margin: 0 0 4px; }
   table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
   th, td { padding: 8px; text-align: right; vertical-align: top; border-bottom: 1px solid #dee2e6; }
   th { border-bottom: 2px solid #212529; vertical-align: bottom; }
   td { white-space: nowrap; }
-  th:nth-child(-n+4), td:nth-child(-n+4) { text-align: left; }
-  td:nth-child(4) { white-space: normal; overflow-wrap: break-word; }
+  th.texto, td.texto { text-align: left; }
+  td.plano { white-space: normal; overflow-wrap: break-word; }
   @media (max-width: 1200px) {
     table { font-size: .75rem; }
     th, td { padding: 6px 5px; }
@@ -39,7 +40,7 @@
     thead { display: none; }
     table { font-size: .875rem; }
     tr { border: 1px solid #dee2e6; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; }
-    td, td:nth-child(-n+4) { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; border: 0; text-align: right; }
+    td, td.texto { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; border: 0; text-align: right; }
     td::before { content: attr(data-coluna); color: #5c636a; text-align: left; flex-shrink: 0; }
   }
   [hidden] { display: none !important; }
@@ -62,14 +63,37 @@
       <a id="png" download>Baixar gráfico (PNG)</a>
       <a id="xlsx" download>Baixar tabela (XLSX)</a>
     </div>
-    <p class="unidade">Valores em R$</p>
-    <table><thead><tr></tr></thead><tbody></tbody></table>
+    <div id="tabelas"></div>
   </section>
   <noscript>Ative o JavaScript para usar o simulador.</noscript>
 </main>
 <script>
 const $ = s => document.querySelector(s);
 const criar = (tag, texto) => Object.assign(document.createElement(tag), { textContent: texto });
+
+const TEXTO = ["Ação", "PO", "Fonte", "Plano Orçamentário"];
+
+function criarTabela(t) {
+  const celula = (tag, texto, coluna) => {
+    const c = criar(tag, texto);
+    c.classList.toggle("texto", TEXTO.includes(coluna));
+    c.classList.toggle("plano", coluna === "Plano Orçamentário");
+    c.dataset.coluna = coluna;
+    return c;
+  };
+  const linha = (tag, valores) => {
+    const tr = document.createElement("tr");
+    tr.append(...valores.map((v, i) => celula(tag, v, t.colunas[i])));
+    return tr;
+  };
+  const tabela = document.createElement("table");
+  tabela.setAttribute("aria-label", t.titulo);
+  tabela.createTHead().append(linha("th", t.colunas));
+  tabela.createTBody().append(...t.linhas.map(l => linha("td", l)));
+  const unidade = criar("p", "Valores em R$");
+  unidade.className = "unidade";
+  return [criar("h3", t.titulo), unidade, tabela];
+}
 
 function mostrar(d) {
   $("#titulo").textContent = "Exercício " + d.ano;
@@ -86,22 +110,13 @@ function mostrar(d) {
   $("#sem-grafico").hidden = tem;
   if (tem) {
     $("#grafico img").src = d.png + v;
-    $("#grafico img").alt = "Percentual da dotação empenhado, liquidado e pago por Plano Orçamentário em " + d.ano + ". Valores na tabela abaixo.";
+    $("#grafico img").alt = "Percentual da dotação empenhado, liquidado e pago por Plano Orçamentário em " + d.ano + ". Valores nas tabelas abaixo.";
     $("#png").href = d.png + v;
     $("#png").download = d.png.split("/").pop();
   }
   $("#xlsx").href = d.xlsx + v;
   $("#xlsx").download = d.xlsx.split("/").pop();
-  $("thead tr").replaceChildren(...d.colunas.map(c => criar("th", c)));
-  $("tbody").replaceChildren(...d.linhas.map(l => {
-    const tr = document.createElement("tr");
-    tr.append(...l.map((v, i) => {
-      const td = criar("td", v);
-      td.dataset.coluna = d.colunas[i];
-      return td;
-    }));
-    return tr;
-  }));
+  $("#tabelas").replaceChildren(...d.tabelas.flatMap(criarTabela));
   $("#resultado").hidden = false;
 }
 

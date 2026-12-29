@@ -72,6 +72,16 @@ percentual <- function(valor, dotacao) {
   ifelse(dotacao != 0, valor / dotacao * 100, 0)
 }
 
+adicionar_percentuais <- function(resumo) {
+  dplyr::mutate(
+    resumo,
+    perc_empenhado_dotacao = percentual(total_empenhado, total_loa_mais_credito),
+    perc_liquidado_dotacao = percentual(total_liquidado, total_loa_mais_credito),
+    perc_pago_dotacao = percentual(total_pago, total_loa_mais_credito)
+  )
+}
+
+# Uma linha por ação, Plano Orçamentário e fonte
 calcular_execucao <- function(dados) {
   resumo <- dados |>
     dplyr::filter(
@@ -92,15 +102,19 @@ calcular_execucao <- function(dados) {
       total_pago = sum(pago, na.rm = TRUE),
       .groups = "drop"
     ) |>
-    dplyr::mutate(
-      perc_empenhado_dotacao = percentual(total_empenhado, total_loa_mais_credito),
-      perc_liquidado_dotacao = percentual(total_liquidado, total_loa_mais_credito),
-      perc_pago_dotacao = percentual(total_pago, total_loa_mais_credito)
-    )
+    adicionar_percentuais()
   if (nrow(resumo) == 0) {
     stop("Não há dados das ações do BPC/RMV para o ano informado.", call. = FALSE)
   }
   resumo
+}
+
+# Soma as fontes: uma linha por ação e Plano Orçamentário
+somar_fontes <- function(resumo) {
+  resumo |>
+    dplyr::group_by(Acao_cod, Acao_desc, PlanoOrcamentario_cod, PlanoOrcamentario_desc) |>
+    dplyr::summarise(dplyr::across(dplyr::starts_with("total_"), sum), .groups = "drop") |>
+    adicionar_percentuais()
 }
 
 nome_exibicao <- function(desc) {
@@ -236,10 +250,9 @@ tabela_exibicao <- function(resumo) {
   # Sem "R$" nem centavos, para a tabela caber na página (o SIOP informa valores inteiros)
   valor <- function(x) trimws(format(round(x), big.mark = ".", decimal.mark = ",",
                                      scientific = FALSE))
-  data.frame(
+  tabela <- data.frame(
     "Ação" = resumo$Acao_cod,
     "PO" = resumo$PlanoOrcamentario_cod,
-    "Fonte" = resumo$Fonte_cod,
     "Plano Orçamentário" = resumo$PlanoOrcamentario_desc,
     "PLOA" = valor(resumo$total_ploa),
     "LOA" = valor(resumo$total_loa),
@@ -251,5 +264,20 @@ tabela_exibicao <- function(resumo) {
     "% Liq." = pct(resumo$perc_liquidado_dotacao),
     "% Pago" = pct(resumo$perc_pago_dotacao),
     check.names = FALSE
+  )
+  if ("Fonte_cod" %in% names(resumo)) {
+    tabela <- data.frame(tabela[1:2], "Fonte" = resumo$Fonte_cod, tabela[-(1:2)],
+                         check.names = FALSE)
+  }
+  tabela
+}
+
+# As duas tabelas mostradas no app, no site e na planilha (uma aba para cada)
+TITULO_PO    <- "Por Plano Orçamentário"
+TITULO_FONTE <- "Por Plano Orçamentário e fonte"
+
+salvar_planilha <- function(resumo, arquivo) {
+  writexl::write_xlsx(
+    list("Por PO" = somar_fontes(resumo), "Por PO e fonte" = resumo), arquivo
   )
 }

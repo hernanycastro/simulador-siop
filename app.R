@@ -7,7 +7,7 @@ ui <- fluidPage(
   lang = "pt-BR",
   theme = bslib::bs_theme(version = 5, primary = "#2c7bb6"),
   title = "Simulador BPC/RMV",
-  tags$style("#tabela th, #tabela td { padding: 6px; font-size: .8125rem; }"),
+  tags$style(".tabela table.table th, .tabela table.table td { padding: 6px; font-size: .8125rem; }"),
   div(
     class = "container-xl py-4",
     h2("Simulador da Execução Orçamentária do BPC/RMV"),
@@ -76,14 +76,20 @@ server <- function(input, output, session) {
       div(class = "d-flex gap-2 my-3",
           downloadButton("baixar_png", "Baixar gráfico (PNG)"),
           downloadButton("baixar_xlsx", "Baixar tabela (XLSX)")),
+      h5(class = "mt-4 mb-0", TITULO_PO),
       p(class = "text-muted small mb-1", "Valores em R$"),
-      div(class = "small", tableOutput("tabela"))
+      div(class = "tabela", tableOutput("tabela_po")),
+      h5(class = "mt-4 mb-0", TITULO_FONTE),
+      p(class = "text-muted small mb-1", "Valores em R$"),
+      div(class = "tabela", tableOutput("tabela_fonte"))
     )
   })
 
   output$grafico <- renderPlot(grafico(), res = 82)
-  output$tabela <- renderTable(tabela_exibicao(sucesso()$resumo),
-                               striped = TRUE, align = "llllrrrrrrrrr")
+  output$tabela_po <- renderTable(tabela_exibicao(somar_fontes(sucesso()$resumo)),
+                                  striped = TRUE, align = "lllrrrrrrrrr")
+  output$tabela_fonte <- renderTable(tabela_exibicao(sucesso()$resumo),
+                                     striped = TRUE, align = "llllrrrrrrrrr")
 
   output$baixar_png <- downloadHandler(
     filename = function() paste0("distribuicao_percentual_gastos_", sucesso()$ano, ".png"),
@@ -94,7 +100,7 @@ server <- function(input, output, session) {
   )
   output$baixar_xlsx <- downloadHandler(
     filename = function() paste0("liquidado_bpc_", sucesso()$ano, ".xlsx"),
-    content = function(file) writexl::write_xlsx(sucesso()$resumo, file)
+    content = function(file) salvar_planilha(sucesso()$resumo, file)
   )
 }
 

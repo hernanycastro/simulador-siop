@@ -66,3 +66,16 @@ test_that("Dataprev não é confundida com Auxílio-Inclusão", {
     "Auxílio-Inclusão às Pessoas com Deficiência"
   )), c("DATAPREV", "AI"))
 })
+
+test_that("a tabela sem fonte soma as fontes e recalcula os percentuais", {
+  outra <- dados[1, ]
+  outra$Fonte_cod <- "3000"
+  por_fonte <- calcular_execucao(rbind(dados, outra))
+  por_po <- somar_fontes(por_fonte)
+  expect_equal(nrow(por_fonte), 5)
+  expect_equal(nrow(por_po), 4)
+  expect_equal(sum(por_po$total_pago), sum(por_fonte$total_pago))
+  pcd <- por_po[por_po$PlanoOrcamentario_desc == PCD, ]
+  expect_equal(pcd$perc_pago_dotacao, 1000 / 1600 * 100)
+  expect_false("Fonte" %in% names(tabela_exibicao(por_po)))
+})
