@@ -1,10 +1,15 @@
-# Consulta ao SIOP e cálculo da execução orçamentária do BPC/RMV.
+# Consulta ao SIOP e cálculo da execução orçamentária das ações da SNBA.
 # O Shiny carrega automaticamente os arquivos da pasta R/.
+
+TITULO    <- "Acompanhamento da Execução Orçamentária"
+SUBTITULO <- "Despesas obrigatórias (00H5, 00IN e 00TZ) e discricionárias (2583 e 2589) sob gestão da SNBA"
 
 # ---- Parâmetros fixos (iguais aos do script original) ------------------------
 ORGAO        <- "55000"
 UO_FNAS      <- "55901"
-ACOES        <- c("00H5", "00IN", "00TZ", "2583", "2589")
+OBRIGATORIAS    <- c("00H5", "00IN", "00TZ")
+DISCRICIONARIAS <- c("2583", "2589")
+ACOES           <- c(OBRIGATORIAS, DISCRICIONARIAS)
 SUBTITULOS   <- c("0001")
 PLANOS       <- c("0000", "0001", "0002")
 PRIMEIRO_ANO <- 2015L # em 2013 e 2014 as ações acima não têm a execução do BPC
@@ -104,7 +109,7 @@ calcular_execucao <- function(dados) {
     ) |>
     adicionar_percentuais()
   if (nrow(resumo) == 0) {
-    stop("Não há dados das ações do BPC/RMV para o ano informado.", call. = FALSE)
+    stop("Não há dados das ações da SNBA para o ano informado.", call. = FALSE)
   }
   resumo
 }
@@ -125,50 +130,48 @@ listar_fontes <- function(resumo) {
   stats::setNames(fontes$Fonte_cod, paste(fontes$Fonte_cod, "-", fontes$Fonte_desc))
 }
 
-nome_exibicao <- function(desc) {
-  tem <- function(padrao) grepl(padrao, desc, ignore.case = TRUE)
-  dplyr::case_when(
-    # PO 0000
-    # Antes de "AI": desde 2025 a descrição da Dataprev também cita o Auxílio-Inclusão
-    tem("Processamento de Dados|Dataprev") ~ "DATAPREV",
-    tem("Auxílio-Inclusão") ~ "AI",
-    tem("Idosa.*Diversas") ~ "BPC/RMV IDOSO DIVERSOS",
-    tem("Deficiência.*Diversas") ~ "BPC/RMV PCD DIVERSOS",
-    # PO 0001
-    tem("Escola") ~ "BPC ESCOLA",
-    tem("Pessoa com Deficiência") ~ "BPC PCD",
-    tem("Pessoa Idosa") & !tem("Renda Mensal") ~ "BPC IDOSO",
-    # PO 0002
-    tem("Gestão|Administração|Avaliação") ~ "AVAL-OPER BPC/RMV",
-    tem("Renda Mensal Vitalícia.*Idosa") ~ "RMV IDOSO",
-    tem("Renda Mensal Vitalícia.*Invalidez") ~ "RMV INVALIDEZ",
-    TRUE ~ substr(desc, 1, 25)
-  )
+# Nome curto de cada ação, para os quadros e o gráfico
+nome_acao <- function(codigo) {
+  nomes <- c("00H5" = "BPC/RMV Idoso", "00IN" = "BPC/RMV PCD", "00TZ" = "Auxílio-Inclusão",
+             "2583" = "Processamento de dados", "2589" = "Operacionalização")
+  unname(nomes[codigo])
 }
 
-# Liquidado do BPC pago a pessoas com deficiência e idosas (PO 0001).
-# Substitui a soma das linhas 6 e 7 do script, que dependia da ordem da tabela.
-liquidado_bpc <- function(resumo) {
-  nomes <- nome_exibicao(resumo$PlanoOrcamentario_desc)
-  sum(resumo$total_liquidado[
-    resumo$PlanoOrcamentario_cod == "0001" & nomes %in% c("BPC PCD", "BPC IDOSO")
-  ])
+# ---- Quadros -----------------------------------------------------------------
+dotacao <- function(resumo, acoes) {
+  sum(resumo$total_loa_mais_credito[resumo$Acao_cod %in% acoes])
 }
 
-indicadores <- function(resumo) {
-  c(
-    "Dotação atualizada (total)" = sum(resumo$total_loa_mais_credito),
-    "Liquidado (total)" = sum(resumo$total_liquidado),
-    "Liquidado BPC PCD + BPC Idoso" = liquidado_bpc(resumo)
-  )
+# Quanto a dotação mudou desde a extração anterior; NULL se não houver anterior
+texto_variacao <- function(acoes, resumo, anterior) {
+  if (is.null(anterior)) return(NULL)
+  diferenca <- round(dotacao(resumo, acoes) - dotacao(anterior$resumo, acoes), 2)
+  desde <- paste("desde", format(as.Date(anterior$data), "%d/%m/%Y"))
+  if (diferenca == 0) return(paste("Sem mudança", desde))
+  paste0(if (diferenca > 0) "+ " else "\u2212 ", formatar_reais(abs(diferenca)), " ", desde)
+}
+
+# Dotação atualizada das obrigatórias, aberta por ação, e das discricionárias.
+# `anterior` vem de extracao_anterior().
+quadros <- function(resumo, anterior = NULL) {
+  quadro <- function(rotulo, acoes) {
+    list(rotulo = rotulo, valor = formatar_reais(dotacao(resumo, acoes)),
+         variacao = texto_variacao(acoes, resumo, anterior))
+  }
+  # A 00TZ, por exemplo, só existe desde 2021
+  presentes <- intersect(OBRIGATORIAS, c(resumo$Acao_cod, anterior$resumo$Acao_cod))
+  obrigatorias <- quadro("Despesas obrigatórias", OBRIGATORIAS)
+  obrigatorias$acoes <- lapply(presentes, function(acao) {
+    quadro(paste(acao, "-", nome_acao(acao)), acao)
+  })
+  list(obrigatorias, quadro("Despesas discricionárias", DISCRICIONARIAS))
 }
 
 # ---- Gráfico -----------------------------------------------------------------
 dados_grafico <- function(resumo) {
   resumo |>
-    dplyr::mutate(Plano = nome_exibicao(PlanoOrcamentario_desc)) |>
-    # Planos com o mesmo nome curto são somados, para as barras não se sobreporem
-    dplyr::group_by(Plano) |>
+    dplyr::mutate(Acao = paste0(Acao_cod, "\n", nome_acao(Acao_cod))) |>
+    dplyr::group_by(Acao) |>
     dplyr::summarise(
       dplyr::across(
         c(total_loa_mais_credito, total_empenhado, total_liquidado, total_pago), sum
@@ -176,13 +179,13 @@ dados_grafico <- function(resumo) {
       .groups = "drop"
     ) |>
     dplyr::transmute(
-      Plano,
+      Acao,
       Empenhado = percentual(total_empenhado, total_loa_mais_credito),
       Liquidado = percentual(total_liquidado, total_loa_mais_credito),
       Pago = percentual(total_pago, total_loa_mais_credito)
     ) |>
-    tidyr::pivot_longer(-Plano, names_to = "Fase", values_to = "Percentual") |>
-    dplyr::group_by(Plano) |>
+    tidyr::pivot_longer(-Acao, names_to = "Fase", values_to = "Percentual") |>
+    dplyr::group_by(Acao) |>
     dplyr::filter(any(Percentual > 0)) |>
     dplyr::ungroup()
 }
@@ -195,7 +198,7 @@ criar_grafico <- function(resumo, ano, gerado_em = Sys.time()) {
   topo <- max(110, max(dados$Percentual) * 1.1)
   posicao <- ggplot2::position_dodge(width = 0.8)
 
-  ggplot2::ggplot(dados, ggplot2::aes(Plano, Percentual, fill = Fase)) +
+  ggplot2::ggplot(dados, ggplot2::aes(Acao, Percentual, fill = Fase)) +
     ggplot2::geom_col(position = posicao, width = 0.7) +
     ggplot2::geom_text(
       ggplot2::aes(label = ifelse(
@@ -205,7 +208,7 @@ criar_grafico <- function(resumo, ano, gerado_em = Sys.time()) {
     ) +
     ggplot2::labs(
       title = paste0(
-        "Distribuição Percentual de Execução Orçamentária por Plano Orçamentário (", ano, ")"
+        "Distribuição Percentual de Execução Orçamentária por Ação (", ano, ")"
       ),
       subtitle = paste(
         "Data de Geração:",
@@ -228,7 +231,7 @@ criar_grafico <- function(resumo, ano, gerado_em = Sys.time()) {
     ggplot2::theme_minimal(base_size = 11) +
     ggplot2::theme(
       axis.text.x = ggplot2::element_text(
-        angle = 35, hjust = 1, vjust = 1, size = 9, face = "bold", color = "black"
+        size = 9, lineheight = 1.1, face = "bold", color = "black"
       ),
       axis.text.y = ggplot2::element_text(size = 9, color = "black"),
       axis.title.y = ggplot2::element_text(
@@ -312,6 +315,17 @@ ler_extracao <- function(arquivo) {
 }
 
 extracao_completa <- function(resumo) all(COLUNAS_EXTRACAO %in% names(resumo))
+
+# Última extração completa salva antes de `data` (AAAA-MM-DD); NULL se não houver
+extracao_anterior <- function(ano, data) {
+  for (arquivo in listar_extracoes(ano)) {
+    data_arquivo <- sub("\\.csv$", "", basename(arquivo))
+    if (data_arquivo >= data) next
+    resumo <- ler_extracao(arquivo)
+    if (extracao_completa(resumo)) return(list(data = data_arquivo, resumo = resumo))
+  }
+  NULL
+}
 
 mesmos_valores <- function(a, b) {
   colunas <- setdiff(names(a), "atualizado_em")

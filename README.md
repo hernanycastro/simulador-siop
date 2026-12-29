@@ -1,7 +1,10 @@
-# Simulador da Execução Orçamentária do BPC/RMV
+# Acompanhamento da Execução Orçamentária
 
-Aplicativo Shiny que consulta o SIOP e mostra quanto da dotação do BPC/RMV foi
-empenhado, liquidado e pago, por Plano Orçamentário. O usuário informa apenas o
+Despesas obrigatórias (00H5, 00IN e 00TZ) e discricionárias (2583 e 2589) sob
+gestão da SNBA.
+
+Aplicativo Shiny que consulta o SIOP e mostra a dotação atualizada dessas
+ações e quanto dela foi empenhado, liquidado e pago. O usuário informa apenas o
 **ano do exercício**.
 
 ## Como executar
@@ -56,8 +59,9 @@ source("scripts/atualizar_dados.R")
 
 ## O que o aplicativo entrega
 
-- Totais de dotação atualizada e de valor liquidado
-- Gráfico do percentual executado (PNG)
+- Dotação atualizada das despesas obrigatórias, aberta por ação, e das
+  discricionárias, com a variação desde a extração anterior salva em `dados/`
+- Gráfico do percentual executado, por ação (PNG)
 - Duas tabelas, por ação e Plano Orçamentário: sem e com a fonte de recursos
   (a segunda tem um seletor de fonte; há um XLSX para cada)
 

@@ -1,4 +1,4 @@
-# Simulador da Execução Orçamentária do BPC/RMV
+# Acompanhamento da Execução Orçamentária das ações da SNBA
 # Para executar: shiny::runApp()
 
 library(shiny)
@@ -6,12 +6,12 @@ library(shiny)
 ui <- fluidPage(
   lang = "pt-BR",
   theme = bslib::bs_theme(version = 5, primary = "#2c7bb6"),
-  title = "Simulador BPC/RMV",
+  title = TITULO,
   tags$style(".tabela table.table th, .tabela table.table td { padding: 6px !important; font-size: .8125rem; }"),
   div(
     class = "container-xl py-4",
-    h2("Simulador da Execução Orçamentária do BPC/RMV"),
-    p(class = "text-muted", "Dados do SIOP, por Plano Orçamentário"),
+    h2(TITULO),
+    p(class = "text-muted", SUBTITULO),
     div(
       class = "d-flex align-items-end gap-3 mb-3",
       selectInput("ano", "Ano do exercício",
@@ -33,7 +33,9 @@ server <- function(input, output, session) {
         detail = "Isso pode levar alguns minutos.", value = 0.4, {
           ano <- validar_ano(input$ano)
           list(ano = ano, resumo = calcular_execucao(consultar_siop(ano)),
-               gerado_em = Sys.time())
+               gerado_em = Sys.time(),
+               # Compara com a última extração salva em dados/ antes de hoje
+               anterior = extracao_anterior(ano, data_brasilia(Sys.time())))
         }
       ),
       error = function(e) list(erro = conditionMessage(e))
@@ -61,16 +63,26 @@ server <- function(input, output, session) {
       return(div(class = "alert alert-danger", role = "alert",
                  strong("Não foi possível concluir a consulta. "), r$erro))
     }
-    indicador <- function(rotulo, valor) {
-      div(class = "col-md-4 mb-3",
-          div(class = "border rounded p-3 h-100",
-              div(class = "text-muted small", rotulo),
-              div(class = "fs-5 fw-bold", formatar_reais(valor))))
+    conteudo <- function(q, classe) {
+      tagList(div(class = "text-muted small", q$rotulo),
+              div(class = paste(classe, "fw-bold"), q$valor),
+              if (!is.null(q$variacao)) div(class = "text-muted small", q$variacao))
     }
+    quadro <- function(q, largura) {
+      div(class = paste(largura, "mb-3"),
+          div(class = "border rounded p-3 h-100",
+              conteudo(q, "fs-5"),
+              if (length(q$acoes) > 0) {
+                div(class = "row border-top mt-3 pt-2 g-3",
+                    lapply(q$acoes, function(a) div(class = "col-md", conteudo(a, "fs-6"))))
+              }))
+    }
+    valores <- quadros(r$resumo, r$anterior)
     tagList(
       h4(paste("Exercício", r$ano)),
+      h5(class = "mt-3", "Dotação atualizada"),
       div(class = "row",
-          Map(indicador, names(indicadores(r$resumo)), indicadores(r$resumo))),
+          quadro(valores[[1]], "col-lg-9"), quadro(valores[[2]], "col-lg-3")),
       div(class = "mx-auto", style = "max-width: 900px",
           plotOutput("grafico", height = "410px")),
       div(class = "d-flex gap-2 my-3",

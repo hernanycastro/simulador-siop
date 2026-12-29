@@ -24,21 +24,19 @@ montar_extracao <- function(resumo, ano, data, destino) {
     t <- tabela_exibicao(dados)
     list(titulo = titulo, colunas = names(t), linhas = unname(as.matrix(t)), xlsx = xlsx)
   }
-  valores <- indicadores(resumo)
   fontes <- listar_fontes(resumo)
   jsonlite::write_json(list(
     ano = ano,
     momento = momento,
     atualizado_em = format(quando, "%d/%m/%Y às %H:%M", tz = "America/Sao_Paulo"),
-    indicadores = data.frame(rotulo = names(valores),
-                             valor = vapply(valores, formatar_reais, "")),
+    quadros = quadros(resumo, extracao_anterior(ano, data)),
     tabelas = list(
       tabela(TITULO_PO, somar_fontes(resumo), planilha_po(ano, data)),
       c(tabela(TITULO_FONTE, resumo, planilha_fonte(ano, data)),
         list(fontes = data.frame(codigo = unname(fontes), nome = names(fontes))))
     ),
     png = png
-  ), destino, auto_unbox = TRUE)
+  ), destino, auto_unbox = TRUE, null = "null")
 }
 
 novas <- 0

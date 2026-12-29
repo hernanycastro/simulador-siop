@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Simulador da Execução Orçamentária do BPC/RMV</title>
+<title>Acompanhamento da Execução Orçamentária</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #212529; background: #fff; }
@@ -16,10 +16,13 @@
   .filtro-fonte { margin: 10px 0 14px; }
   .filtro-fonte select { width: 480px; max-width: 100%; }
   h2 { font-size: 1.35rem; margin: 28px 0 0; }
-  .cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-  .cartoes div { border: 1px solid #dee2e6; border-radius: 6px; padding: 14px 16px; }
+  .cartoes { display: grid; grid-template-columns: 3fr 1fr; gap: 16px; margin-top: 8px; }
+  .cartoes > div { border: 1px solid #dee2e6; border-radius: 6px; padding: 14px 16px; }
   .cartoes span { display: block; color: #5c636a; font-size: .875rem; }
   .cartoes strong { font-size: 1.2rem; }
+  .acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #dee2e6; }
+  .acoes strong { font-size: 1rem; }
+  @media (max-width: 900px) { .cartoes { grid-template-columns: 1fr; } }
   #grafico { max-width: 900px; margin: 16px auto; }
   #grafico img { display: block; width: 100%; aspect-ratio: 11 / 5; }
   .botoes { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -52,8 +55,8 @@
 </head>
 <body>
 <main>
-  <h1>Simulador da Execução Orçamentária do BPC/RMV</h1>
-  <p class="leve">Dados do SIOP, por Plano Orçamentário</p>
+  <h1>Acompanhamento da Execução Orçamentária</h1>
+  <p class="leve">Despesas obrigatórias (00H5, 00IN e 00TZ) e discricionárias (2583 e 2589) sob gestão da SNBA</p>
   <div class="filtros">
     <div>
       <label for="ano">Ano do exercício</label>
@@ -68,6 +71,7 @@
   <section id="resultado" hidden>
     <h2 id="titulo"></h2>
     <p class="leve" id="atualizado"></p>
+    <h3>Dotação atualizada</h3>
     <div class="cartoes" id="cartoes"></div>
     <div id="grafico"><img alt=""></div>
     <p id="sem-grafico">Ainda não há execução orçamentária para este ano.</p>
@@ -76,7 +80,7 @@
     </div>
     <div id="tabelas"></div>
   </section>
-  <noscript>Ative o JavaScript para usar o simulador.</noscript>
+  <noscript>Ative o JavaScript para ver os dados.</noscript>
 </main>
 <script>
 const $ = s => document.querySelector(s);
@@ -143,20 +147,30 @@ function criarTabela(t, v) {
   return [criar("h3", t.titulo), ...filtro, unidade, tabela, botoes];
 }
 
+// Quadro com a dotação e, se houver extração anterior, quanto ela mudou
+function criarQuadro(q) {
+  const c = document.createElement("div");
+  c.append(criar("span", q.rotulo), criar("strong", q.valor));
+  if (q.variacao) c.append(criar("span", q.variacao));
+  if (q.acoes) {
+    const acoes = document.createElement("div");
+    acoes.className = "acoes";
+    acoes.append(...q.acoes.map(criarQuadro));
+    c.append(acoes);
+  }
+  return c;
+}
+
 function mostrar(d, v) {
   $("#titulo").textContent = "Exercício " + d.ano;
   $("#atualizado").textContent = "Dados extraídos do SIOP em " + d.atualizado_em;
-  $("#cartoes").replaceChildren(...d.indicadores.map(i => {
-    const c = document.createElement("div");
-    c.append(criar("span", i.rotulo), criar("strong", i.valor));
-    return c;
-  }));
+  $("#cartoes").replaceChildren(...d.quadros.map(criarQuadro));
   const tem = Boolean(d.png);
   $("#grafico").hidden = $("#png").hidden = !tem;
   $("#sem-grafico").hidden = tem;
   if (tem) {
     $("#grafico img").src = d.png + v;
-    $("#grafico img").alt = "Percentual da dotação empenhado, liquidado e pago por Plano Orçamentário em " + d.ano + ". Valores nas tabelas abaixo.";
+    $("#grafico img").alt = "Percentual da dotação empenhado, liquidado e pago por ação em " + d.ano + ". Valores nas tabelas abaixo.";
     $("#png").href = d.png + v;
     $("#png").download = d.png.split("/").pop();
   }

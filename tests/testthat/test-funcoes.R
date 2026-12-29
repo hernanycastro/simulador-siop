@@ -43,16 +43,17 @@ test_that("filtra, soma e calcula percentuais", {
   expect_equal(pcd$perc_empenhado_dotacao, 90)
   expect_equal(pcd$perc_pago_dotacao, 70)
   expect_equal(r$perc_pago_dotacao[r$PlanoOrcamentario_cod == "0000"], 0)
-  expect_equal(liquidado_bpc(r), 1600)
 })
 
 test_that("avisa quando não há dados do BPC", {
   expect_error(calcular_execucao(dados[6, ]), "Não há dados")
 })
 
-test_that("o gráfico omite planos zerados e comporta mais de 110%", {
+test_that("o gráfico soma por ação, omite ações zeradas e comporta mais de 110%", {
   r <- calcular_execucao(dados)
-  expect_false("DATAPREV" %in% dados_grafico(r)$Plano)
+  g <- dados_grafico(r)
+  expect_equal(unique(g$Acao), c("00H5\nBPC/RMV Idoso", "00IN\nBPC/RMV PCD"))
+  expect_equal(g$Percentual[g$Fase == "Pago"], c(750 / 1100 * 100, 70))
   expect_no_warning(ggplot2::ggplot_build(criar_grafico(r, 2024)))
 })
 
@@ -60,11 +61,40 @@ test_that("valores aparecem no formato brasileiro", {
   expect_equal(formatar_reais(1234567.8), "R$ 1.234.567,80")
 })
 
-test_that("Dataprev não é confundida com Auxílio-Inclusão", {
-  expect_equal(nome_exibicao(c(
-    "Processamento de Dados do BPC, da RMV e do Auxílio-Inclusão",
-    "Auxílio-Inclusão às Pessoas com Deficiência"
-  )), c("DATAPREV", "AI"))
+test_that("os quadros separam obrigatórias e discricionárias", {
+  q <- quadros(calcular_execucao(rbind(dados, linha("2589", "0002", "Gestão", 50, 0, 0, 0))))
+  expect_equal(q[[1]]$valor, "R$ 2.100,00")
+  expect_equal(vapply(q[[1]]$acoes, `[[`, "", "valor"), c("R$ 1.100,00", "R$ 1.000,00"))
+  expect_equal(q[[2]]$valor, "R$ 50,00")
+  expect_null(q[[1]]$variacao)
+})
+
+test_that("os quadros mostram a variação desde a extração anterior", {
+  antes <- calcular_execucao(dados)
+  agora <- antes
+  agora$total_loa_mais_credito[agora$Acao_cod == "00IN"] <- 1500
+  q <- quadros(agora, list(data = "2026-12-28", resumo = antes))
+  expect_equal(q[[1]]$variacao, "+ R$ 500,00 desde 28/12/2026")
+  expect_equal(q[[1]]$acoes[[1]]$variacao, "Sem mudança desde 28/12/2026")
+  q <- quadros(antes, list(data = "2026-12-28", resumo = agora))
+  expect_equal(q[[1]]$acoes[[2]]$variacao, "\u2212 R$ 500,00 desde 28/12/2026")
+})
+
+test_that("a extração anterior é a última completa antes da data", {
+  pasta <- tempfile()
+  dir.create(file.path(pasta, "dados", "2026"), recursive = TRUE)
+  anterior <- setwd(pasta)
+  on.exit(setwd(anterior))
+  r <- cbind(calcular_execucao(dados), atualizado_em = "x")
+  gravar <- function(x, data) {
+    utils::write.csv(x, file.path("dados", "2026", paste0(data, ".csv")), row.names = FALSE)
+  }
+  gravar(r, "2026-12-26")
+  gravar(r["Acao_cod"], "2026-12-27") # incompleta
+  gravar(r, "2026-12-28")
+  expect_equal(extracao_anterior(2026, "2026-12-28")$data, "2026-12-26")
+  expect_equal(extracao_anterior(2026, "2026-12-29")$data, "2026-12-28")
+  expect_null(extracao_anterior(2026, "2026-12-26"))
 })
 
 test_that("a tabela sem fonte soma as fontes e recalcula os percentuais", {
