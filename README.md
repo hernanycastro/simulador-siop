@@ -55,7 +55,7 @@ Para consultar de novo um ano antigo, apague o CSV dele antes.
 
 - Totais de dotação atualizada e de valor liquidado
 - Gráfico do percentual executado (PNG)
-- Tabela por Plano Orçamentário (XLSX)
+- Tabela por ação e Plano Orçamentário (XLSX)
 
 ## Filtros fixos
 

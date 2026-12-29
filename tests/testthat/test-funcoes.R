@@ -2,7 +2,7 @@ source(file.path("..", "..", "R", "funcoes.R"), encoding = "UTF-8")
 
 # Valores fictícios, usados somente nos testes
 linha <- function(acao, po, desc, dot, emp, liq, pago, sub = "0001") {
-  data.frame(Acao_cod = acao, Subtitulo_cod = sub, PlanoOrcamentario_cod = po,
+  data.frame(Acao_cod = acao, Acao_desc = paste("Ação", acao), Subtitulo_cod = sub, PlanoOrcamentario_cod = po,
              PlanoOrcamentario_desc = desc, ploa = dot / 2, loa = dot, loa_mais_credito = dot,
              empenhado = emp, liquidado = liq, pago = pago)
 }
@@ -38,7 +38,8 @@ test_that("filtra, soma e calcula percentuais", {
   pcd <- r[r$PlanoOrcamentario_desc == PCD, ]
   expect_equal(pcd$total_ploa, 500)
   expect_equal(pcd$total_loa_mais_credito, 1000)
-  expect_equal(names(tabela_exibicao(r))[3:4], c("PLOA", "LOA"))
+  expect_equal(names(tabela_exibicao(r))[1:5],
+               c("Ação", "PO", "Plano Orçamentário", "PLOA", "LOA"))
   expect_equal(pcd$perc_empenhado_dotacao, 90)
   expect_equal(pcd$perc_pago_dotacao, 70)
   expect_equal(r$perc_pago_dotacao[r$PlanoOrcamentario_cod == "0000"], 0)

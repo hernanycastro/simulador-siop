@@ -13,9 +13,11 @@ versao <- as.integer(Sys.time()) # muda a cada publicação
 anos <- lapply(arquivos, function(a) {
   ano <- as.integer(sub("\\.csv$", "", basename(a)))
   resumo <- utils::read.csv(a, encoding = "UTF-8",
-                            colClasses = c(PlanoOrcamentario_cod = "character"))
-  if (is.null(resumo$total_ploa)) {
-    stop("Falta o PLOA em ", a, ". Rode scripts/atualizar_dados.R.", call. = FALSE)
+                            colClasses = "character")
+  valores <- grep("^(total|perc)_", names(resumo))
+  resumo[valores] <- lapply(resumo[valores], as.numeric)
+  if (!all(c("Acao_cod", "total_ploa") %in% names(resumo))) {
+    stop("Faltam colunas em ", a, ". Rode scripts/atualizar_dados.R.", call. = FALSE)
   }
   quando <- as.POSIXct(resumo$atualizado_em[1], format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
   resumo$atualizado_em <- NULL

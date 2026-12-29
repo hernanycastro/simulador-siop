@@ -10,7 +10,7 @@ arquivo <- function(ano) file.path("dados", paste0(ano, ".csv"))
 anos <- ano_atual():PRIMEIRO_ANO
 incompleto <- function(ano) {
   !file.exists(arquivo(ano)) ||
-    !"total_ploa" %in% names(utils::read.csv(arquivo(ano), nrows = 1))
+    !all(c("Acao_cod", "total_ploa") %in% names(utils::read.csv(arquivo(ano), nrows = 1)))
 }
 recente <- anos >= ano_atual() - 1 & !"--so-faltantes" %in% commandArgs(TRUE)
 anos <- anos[recente | vapply(anos, incompleto, logical(1))]
