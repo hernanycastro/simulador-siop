@@ -7,6 +7,7 @@ ui <- fluidPage(
   lang = "pt-BR",
   theme = bslib::bs_theme(version = 5, primary = "#2c7bb6"),
   title = "Simulador BPC/RMV",
+  tags$style("#tabela th, #tabela td { padding: 6px; font-size: .8125rem; }"),
   div(
     class = "container-xl py-4",
     h2("Simulador da Execução Orçamentária do BPC/RMV"),
@@ -74,7 +75,8 @@ server <- function(input, output, session) {
       div(class = "d-flex gap-2 my-3",
           downloadButton("baixar_png", "Baixar gráfico (PNG)"),
           downloadButton("baixar_xlsx", "Baixar tabela (XLSX)")),
-      div(class = "table-responsive small", tableOutput("tabela"))
+      p(class = "text-muted small mb-1", "Valores em R$"),
+      div(class = "small", tableOutput("tabela"))
     )
   })
 

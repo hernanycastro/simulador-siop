@@ -230,16 +230,19 @@ formatar_reais <- function(x) {
 
 tabela_exibicao <- function(resumo) {
   pct <- function(x) paste0(sub(".", ",", sprintf("%.1f", x), fixed = TRUE), "%")
+  # Sem "R$" nem centavos, para a tabela caber na página (o SIOP informa valores inteiros)
+  valor <- function(x) trimws(format(round(x), big.mark = ".", decimal.mark = ",",
+                                     scientific = FALSE))
   data.frame(
     "Ação" = resumo$Acao_cod,
     "PO" = resumo$PlanoOrcamentario_cod,
     "Plano Orçamentário" = resumo$PlanoOrcamentario_desc,
-    "PLOA" = formatar_reais(resumo$total_ploa),
-    "LOA" = formatar_reais(resumo$total_loa),
-    "Dotação atualizada" = formatar_reais(resumo$total_loa_mais_credito),
-    "Empenhado" = formatar_reais(resumo$total_empenhado),
-    "Liquidado" = formatar_reais(resumo$total_liquidado),
-    "Pago" = formatar_reais(resumo$total_pago),
+    "PLOA" = valor(resumo$total_ploa),
+    "LOA" = valor(resumo$total_loa),
+    "Dotação atualizada" = valor(resumo$total_loa_mais_credito),
+    "Empenhado" = valor(resumo$total_empenhado),
+    "Liquidado" = valor(resumo$total_liquidado),
+    "Pago" = valor(resumo$total_pago),
     "% Emp." = pct(resumo$perc_empenhado_dotacao),
     "% Liq." = pct(resumo$perc_liquidado_dotacao),
     "% Pago" = pct(resumo$perc_pago_dotacao),
