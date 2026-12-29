@@ -128,6 +128,14 @@ liquidado_bpc <- function(resumo) {
   ])
 }
 
+indicadores <- function(resumo) {
+  c(
+    "Dotação atualizada (total)" = sum(resumo$total_loa_mais_credito),
+    "Liquidado (total)" = sum(resumo$total_liquidado),
+    "Liquidado BPC PCD + BPC Idoso" = liquidado_bpc(resumo)
+  )
+}
+
 # ---- Gráfico -----------------------------------------------------------------
 dados_grafico <- function(resumo) {
   resumo |>

@@ -1,0 +1,76 @@
+name: Atualizar site
+
+on:
+  schedule:
+    - cron: "17 9 * * *" # 6h17 em Brasília
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["dados/**", "site/**", "scripts/gerar_site.R", "R/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: any::dplyr, any::tidyr, any::ggplot2, any::writexl, any::jsonlite, any::httr, any::orcamentoBR
+
+      # Em um push, só republica o site com os dados já salvos
+      - name: Consultar o SIOP
+        id: siop
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: Rscript scripts/atualizar_dados.R
+
+      - name: Salvar os dados
+        if: github.event_name != 'push'
+        run: |
+          mkdir -p dados
+          git add dados
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Atualiza dados do SIOP"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+
+      - name: Gerar o site
+        run: Rscript scripts/gerar_site.R
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Publicar
+        id: publicar
+        uses: actions/deploy-pages@v5
+
+      # O site é publicado com os últimos dados, mas a falha fica visível
+      - name: Avisar se a consulta falhou
+        if: steps.siop.outcome == 'failure'
+        run: |
+          echo "::error::A consulta ao SIOP falhou. Veja a etapa 'Consultar o SIOP'."
+          exit 1

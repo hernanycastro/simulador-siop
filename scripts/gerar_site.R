@@ -1,0 +1,43 @@
+# Monta o site em _site/ a partir dos CSVs de dados/. Não acessa o SIOP.
+
+source("R/funcoes.R", encoding = "UTF-8")
+arquivos <- sort(list.files("dados", "^[0-9]{4}\\.csv$", full.names = TRUE), decreasing = TRUE)
+if (length(arquivos) == 0) stop("Não há dados em dados/. Rode scripts/atualizar_dados.R.")
+
+unlink("_site", recursive = TRUE)
+dir.create("_site/arquivos", recursive = TRUE)
+file.copy("site/index.html", "_site/index.html")
+
+anos <- lapply(arquivos, function(a) {
+  ano <- as.integer(sub("\\.csv$", "", basename(a)))
+  resumo <- utils::read.csv(a, encoding = "UTF-8",
+                            colClasses = c(PlanoOrcamentario_cod = "character"))
+  quando <- as.POSIXct(resumo$atualizado_em[1], format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+  resumo$atualizado_em <- NULL
+
+  xlsx <- paste0("arquivos/liquidado_bpc_", ano, ".xlsx")
+  writexl::write_xlsx(resumo, file.path("_site", xlsx))
+
+  png <- paste0("arquivos/distribuicao_percentual_gastos_", ano, ".png")
+  if (nrow(dados_grafico(resumo)) > 0) {
+    ggplot2::ggsave(file.path("_site", png), criar_grafico(resumo, ano, quando),
+                    width = 11, height = 6.2, dpi = 200, device = "png", bg = "white")
+  } else {
+    png <- NULL
+  }
+
+  valores <- indicadores(resumo)
+  tabela <- tabela_exibicao(resumo)
+  list(
+    ano = ano,
+    atualizado_em = format(quando, "%d/%m/%Y às %H:%M", tz = "America/Sao_Paulo"),
+    indicadores = data.frame(rotulo = names(valores),
+                             valor = vapply(valores, formatar_reais, "")),
+    colunas = names(tabela),
+    linhas = unname(as.matrix(tabela)),
+    xlsx = xlsx,
+    png = png
+  )
+})
+jsonlite::write_json(anos, "_site/dados.json", auto_unbox = TRUE)
+message("Site gerado com ", length(anos), " ano(s).")

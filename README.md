@@ -22,8 +22,33 @@ pacotes já instalados:
 shiny::runGitHub("simulador-siop", "hernanycastro", ref = "main")
 ```
 
-O GitHub guarda o código, mas não executa aplicativos Shiny. Para ter um endereço
-na web, publique em um servidor Shiny, no Posit Connect ou no shinyapps.io.
+## Site público
+
+O site mostra os mesmos resultados no navegador, sem precisar do R:
+<https://hernanycastro.github.io/simulador-siop/>
+
+A rotina `.github/workflows/site.yml` roda todo dia por volta das 6h17 (horário
+de Brasília):
+
+1. `scripts/atualizar_dados.R` consulta o SIOP e grava um CSV por ano em `dados/`.
+   Atualiza o ano atual e o anterior; os demais só são consultados se faltarem.
+2. `scripts/gerar_site.R` monta o site com gráficos, planilhas e tabelas.
+3. O GitHub Pages publica o resultado.
+
+Se o SIOP falhar, o site continua com os últimos dados salvos e a execução
+aparece como falha na aba **Actions**.
+
+Para ativar: em **Settings > Pages > Source**, escolha **GitHub Actions**. Depois,
+em **Actions > Atualizar site**, clique em **Run workflow**.
+
+Para atualizar os dados pelo seu computador, rode na pasta do projeto e envie a
+pasta `dados/` ao GitHub (o site é republicado sozinho):
+
+```r
+source("scripts/atualizar_dados.R")
+```
+
+Para consultar de novo um ano antigo, apague o CSV dele antes.
 
 ## O que o aplicativo entrega
 

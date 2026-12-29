@@ -69,9 +69,7 @@ server <- function(input, output, session) {
     tagList(
       h4(paste("Exercício", r$ano)),
       div(class = "row",
-          indicador("Dotação atualizada (total)", sum(r$resumo$total_loa_mais_credito)),
-          indicador("Liquidado (total)", sum(r$resumo$total_liquidado)),
-          indicador("Liquidado BPC PCD + BPC Idoso", liquidado_bpc(r$resumo))),
+          Map(indicador, names(indicadores(r$resumo)), indicadores(r$resumo))),
       plotOutput("grafico", height = "560px"),
       div(class = "d-flex gap-2 my-3",
           downloadButton("baixar_png", "Baixar gráfico (PNG)"),

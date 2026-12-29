@@ -7,3 +7,4 @@ rsconnect/
 *.xlsx
 *.png
 .DS_Store
+_site/
