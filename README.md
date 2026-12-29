@@ -30,11 +30,16 @@ O site mostra os mesmos resultados no navegador, sem precisar do R:
 A rotina `.github/workflows/site.yml` roda todo dia por volta das 6h17 (horário
 de Brasília):
 
-1. `scripts/atualizar_dados.R` consulta o SIOP e grava um CSV por ano em `dados/`.
-   Atualiza o ano atual e o anterior; os demais só são consultados se faltarem
-   ou estiverem sem alguma coluna.
+1. `scripts/atualizar_dados.R` consulta o SIOP e grava cada extração em
+   `dados/ANO/AAAA-MM-DD.csv`. O ano atual ganha uma extração por dia; o ano
+   anterior, só quando algum valor muda. Os demais são consultados se faltarem ou
+   estiverem sem alguma coluna. Duas consultas no mesmo dia: vale a última.
 2. `scripts/gerar_site.R` monta o site com gráficos, planilhas e tabelas.
 3. O GitHub Pages publica o resultado.
+
+No site, o usuário escolhe o ano e a **data da extração**. A primeira data
+disponível é 29/12/2026, pois o SIOP só informa a situação do dia da consulta. Para
+manter o histórico, não apague os arquivos de `dados/`.
 
 Se o SIOP falhar, o site continua com os últimos dados salvos e a execução
 aparece como falha na aba **Actions**.
@@ -48,8 +53,6 @@ pasta `dados/` ao GitHub (o site é republicado sozinho):
 ```r
 source("scripts/atualizar_dados.R")
 ```
-
-Para consultar de novo um ano antigo, apague o CSV dele antes.
 
 ## O que o aplicativo entrega
 

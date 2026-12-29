@@ -12,6 +12,7 @@
   .leve { color: #5c636a; margin: 0 0 24px; }
   label { display: block; margin-bottom: 4px; }
   select { font: inherit; min-width: 180px; padding: 8px 12px; border: 1px solid #868e96; border-radius: 4px; background: #fff; color: inherit; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 16px 24px; }
   h2 { font-size: 1.35rem; margin: 28px 0 0; }
   .cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
   .cartoes div { border: 1px solid #dee2e6; border-radius: 6px; padding: 14px 16px; }
@@ -51,8 +52,16 @@
 <main>
   <h1>Simulador da Execução Orçamentária do BPC/RMV</h1>
   <p class="leve">Dados do SIOP, por Plano Orçamentário</p>
-  <label for="ano">Ano do exercício</label>
-  <select id="ano" disabled></select>
+  <div class="filtros">
+    <div>
+      <label for="ano">Ano do exercício</label>
+      <select id="ano" disabled></select>
+    </div>
+    <div>
+      <label for="data">Data da extração</label>
+      <select id="data" disabled></select>
+    </div>
+  </div>
   <p id="aviso" role="status">Carregando dados…</p>
   <section id="resultado" hidden>
     <h2 id="titulo"></h2>
@@ -102,16 +111,14 @@ function criarTabela(t, v) {
   return [criar("h3", t.titulo), unidade, tabela, botoes];
 }
 
-function mostrar(d) {
+function mostrar(d, v) {
   $("#titulo").textContent = "Exercício " + d.ano;
-  $("#atualizado").textContent = "Consulta ao SIOP em " + d.atualizado_em;
+  $("#atualizado").textContent = "Dados extraídos do SIOP em " + d.atualizado_em;
   $("#cartoes").replaceChildren(...d.indicadores.map(i => {
     const c = document.createElement("div");
     c.append(criar("span", i.rotulo), criar("strong", i.valor));
     return c;
   }));
-  // A versão evita que o navegador mostre arquivos antigos guardados em cache
-  const v = "?v=" + d.versao;
   const tem = Boolean(d.png);
   $("#grafico").hidden = $("#png").hidden = !tem;
   $("#sem-grafico").hidden = tem;
@@ -125,17 +132,68 @@ function mostrar(d) {
   $("#resultado").hidden = false;
 }
 
-fetch("dados.json", { cache: "no-cache" })
-  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(anos => {
-    const s = $("#ano");
-    s.append(...anos.map(a => criar("option", a.ano)));
-    s.disabled = false;
-    s.addEventListener("change", () => mostrar(anos[s.selectedIndex]));
-    mostrar(anos[s.selectedIndex]);
-    $("#aviso").hidden = true;
+let indice;
+let dataEscolhida = null; // null = sempre a extração mais recente
+let pedido = 0;
+
+const formatarData = d => d.split("-").reverse().join("/");
+
+function buscar(arquivo, opcoes) {
+  return fetch(arquivo, opcoes).then(r => {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  });
+}
+
+function avisar(texto) {
+  $("#aviso").textContent = texto;
+  $("#aviso").hidden = !texto;
+}
+
+function carregar() {
+  const atual = ++pedido;
+  const v = "?v=" + indice.versao;
+  buscar("arquivos/" + $("#ano").value + "_" + $("#data").value + ".json" + v)
+    .then(d => {
+      if (atual !== pedido) return; // o usuário já escolheu outra opção
+      mostrar(d, v);
+      avisar("");
+    })
+    .catch(() => {
+      if (atual !== pedido) return;
+      $("#resultado").hidden = true;
+      avisar("Não foi possível carregar esta extração. Tente novamente.");
+    });
+}
+
+// Ao trocar de ano, mantém a data escolhida: mostra os dados como estavam nela
+function listarDatas() {
+  const datas = indice.anos[$("#ano").selectedIndex].datas;
+  $("#data").replaceChildren(...datas.map((d, i) => {
+    const o = criar("option", formatarData(d) + (i === 0 ? " (mais recente)" : ""));
+    o.value = d;
+    return o;
+  }));
+  if (dataEscolhida) {
+    const i = datas.findIndex(d => d <= dataEscolhida);
+    $("#data").selectedIndex = i === -1 ? datas.length - 1 : i;
+  }
+}
+
+buscar("indice.json", { cache: "no-cache" })
+  .then(r => {
+    indice = r;
+    $("#ano").append(...r.anos.map(a => criar("option", a.ano)));
+    $("#ano").disabled = $("#data").disabled = false;
+    $("#ano").addEventListener("change", () => { listarDatas(); carregar(); });
+    $("#data").addEventListener("change", () => {
+      dataEscolhida = $("#data").selectedIndex === 0 ? null : $("#data").value;
+      carregar();
+    });
+    listarDatas();
+    carregar();
   })
-  .catch(() => { $("#aviso").textContent = "Não foi possível carregar os dados. Recarregue a página."; });
+  .catch(() => avisar("Não foi possível carregar os dados. Recarregue a página."));
 </script>
 </body>
 </html>

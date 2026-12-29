@@ -55,6 +55,13 @@ jobs:
             git push origin HEAD:main
           fi
 
+      # Reaproveita as extrações já montadas; mudou o código, monta tudo de novo
+      - uses: actions/cache@v6
+        with:
+          path: _site/arquivos
+          key: site-${{ hashFiles('R/**', 'scripts/gerar_site.R') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: site-${{ hashFiles('R/**', 'scripts/gerar_site.R') }}-
+
       - name: Gerar o site
         run: Rscript scripts/gerar_site.R
 

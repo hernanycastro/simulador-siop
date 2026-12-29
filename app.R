@@ -93,18 +93,18 @@ server <- function(input, output, session) {
                                      striped = TRUE, align = "llllrrrrrrrrr")
 
   output$baixar_png <- downloadHandler(
-    filename = function() paste0("distribuicao_percentual_gastos_", sucesso()$ano, ".png"),
+    filename = function() nome_grafico(sucesso()$ano, data_brasilia(sucesso()$gerado_em)),
     content = function(file) {
       ggplot2::ggsave(file, grafico(), width = 11, height = 5, dpi = 300,
                       device = "png", bg = "white")
     }
   )
   output$baixar_po <- downloadHandler(
-    filename = function() planilha_po(sucesso()$ano),
+    filename = function() planilha_po(sucesso()$ano, data_brasilia(sucesso()$gerado_em)),
     content = function(file) writexl::write_xlsx(somar_fontes(sucesso()$resumo), file)
   )
   output$baixar_fonte <- downloadHandler(
-    filename = function() planilha_fonte(sucesso()$ano),
+    filename = function() planilha_fonte(sucesso()$ano, data_brasilia(sucesso()$gerado_em)),
     content = function(file) writexl::write_xlsx(sucesso()$resumo, file)
   )
 }

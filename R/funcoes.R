@@ -276,5 +276,38 @@ tabela_exibicao <- function(resumo) {
 TITULO_PO    <- "Por Plano Orçamentário"
 TITULO_FONTE <- "Por Plano Orçamentário e fonte"
 
-planilha_po    <- function(ano) paste0("liquidado_bpc_", ano, ".xlsx")
-planilha_fonte <- function(ano) paste0("liquidado_bpc_por_fonte_", ano, ".xlsx")
+nome_arquivo <- function(base, ano, data, extensao) {
+  paste0(base, "_", ano, "_extracao_", data, ".", extensao)
+}
+nome_grafico   <- function(ano, data) nome_arquivo("distribuicao_percentual_gastos", ano, data, "png")
+planilha_po    <- function(ano, data) nome_arquivo("liquidado_bpc", ano, data, "xlsx")
+planilha_fonte <- function(ano, data) nome_arquivo("liquidado_bpc_por_fonte", ano, data, "xlsx")
+
+# ---- Extrações salvas --------------------------------------------------------
+# Cada extração fica em dados/ANO/AAAA-MM-DD.csv (data de Brasília).
+COLUNAS_EXTRACAO <- c("Acao_cod", "PlanoOrcamentario_cod", "Fonte_cod", "total_ploa",
+                      "total_loa", "total_pago", "atualizado_em")
+
+data_brasilia <- function(momento) format(momento, "%Y-%m-%d", tz = "America/Sao_Paulo")
+
+# Da mais recente para a mais antiga
+listar_extracoes <- function(ano) {
+  sort(list.files(file.path("dados", ano), "^\\d{4}-\\d{2}-\\d{2}\\.csv$", full.names = TRUE),
+       decreasing = TRUE)
+}
+
+ler_extracao <- function(arquivo) {
+  resumo <- utils::read.csv(arquivo, encoding = "UTF-8", colClasses = "character")
+  numericas <- grep("^(total|perc)_", names(resumo))
+  resumo[numericas] <- lapply(resumo[numericas], as.numeric)
+  resumo
+}
+
+extracao_completa <- function(resumo) all(COLUNAS_EXTRACAO %in% names(resumo))
+
+mesmos_valores <- function(a, b) {
+  colunas <- setdiff(names(a), "atualizado_em")
+  setequal(colunas, setdiff(names(b), "atualizado_em")) &&
+    isTRUE(all.equal(as.data.frame(a)[colunas], as.data.frame(b)[colunas],
+                     check.attributes = FALSE))
+}

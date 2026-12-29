@@ -1,54 +1,72 @@
-# Monta o site em _site/ a partir dos CSVs de dados/. Não acessa o SIOP.
+# Monta o site em _site/ a partir das extrações de dados/. Não acessa o SIOP.
+# Extrações já montadas em _site/arquivos são aproveitadas. Se mudar o código,
+# apague _site/ antes de rodar no seu computador (no GitHub isso é automático).
 
 source("R/funcoes.R", encoding = "UTF-8")
-arquivos <- sort(list.files("dados", "^[0-9]{4}\\.csv$", full.names = TRUE), decreasing = TRUE)
-if (length(arquivos) == 0) stop("Não há dados em dados/. Rode scripts/atualizar_dados.R.")
+dir.create("_site/arquivos", recursive = TRUE, showWarnings = FALSE)
+file.copy("site/index.html", "_site/index.html", overwrite = TRUE)
 
-unlink("_site", recursive = TRUE)
-dir.create("_site/arquivos", recursive = TRUE)
-file.copy("site/index.html", "_site/index.html")
-
-versao <- as.integer(Sys.time()) # muda a cada publicação
-
-anos <- lapply(arquivos, function(a) {
-  ano <- as.integer(sub("\\.csv$", "", basename(a)))
-  resumo <- utils::read.csv(a, encoding = "UTF-8",
-                            colClasses = "character")
-  valores <- grep("^(total|perc)_", names(resumo))
-  resumo[valores] <- lapply(resumo[valores], as.numeric)
-  if (!all(c("Acao_cod", "Fonte_cod", "total_ploa") %in% names(resumo))) {
-    stop("Faltam colunas em ", a, ". Rode scripts/atualizar_dados.R.", call. = FALSE)
-  }
-  quando <- as.POSIXct(resumo$atualizado_em[1], format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+montar_extracao <- function(resumo, ano, data, destino) {
+  momento <- resumo$atualizado_em[1]
+  quando <- as.POSIXct(momento, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
   resumo$atualizado_em <- NULL
 
-  png <- paste0("arquivos/distribuicao_percentual_gastos_", ano, ".png")
+  png <- NULL
   if (nrow(dados_grafico(resumo)) > 0) {
+    png <- file.path("arquivos", nome_grafico(ano, data))
     ggplot2::ggsave(file.path("_site", png), criar_grafico(resumo, ano, quando),
                     width = 11, height = 5, dpi = 200, device = "png", bg = "white")
-  } else {
-    png <- NULL
   }
 
-  valores <- indicadores(resumo)
   tabela <- function(titulo, dados, planilha) {
-    xlsx <- paste0("arquivos/", planilha)
+    xlsx <- file.path("arquivos", planilha)
     writexl::write_xlsx(dados, file.path("_site", xlsx))
     t <- tabela_exibicao(dados)
     list(titulo = titulo, colunas = names(t), linhas = unname(as.matrix(t)), xlsx = xlsx)
   }
-  list(
+  valores <- indicadores(resumo)
+  jsonlite::write_json(list(
     ano = ano,
+    momento = momento,
     atualizado_em = format(quando, "%d/%m/%Y às %H:%M", tz = "America/Sao_Paulo"),
     indicadores = data.frame(rotulo = names(valores),
                              valor = vapply(valores, formatar_reais, "")),
     tabelas = list(
-      tabela(TITULO_PO, somar_fontes(resumo), planilha_po(ano)),
-      tabela(TITULO_FONTE, resumo, planilha_fonte(ano))
+      tabela(TITULO_PO, somar_fontes(resumo), planilha_po(ano, data)),
+      tabela(TITULO_FONTE, resumo, planilha_fonte(ano, data))
     ),
-    versao = versao,
     png = png
-  )
-})
-jsonlite::write_json(anos, "_site/dados.json", auto_unbox = TRUE)
-message("Site gerado com ", length(anos), " ano(s).")
+  ), destino, auto_unbox = TRUE)
+}
+
+novas <- 0
+indice <- list()
+anos <- sort(list.files("dados", "^\\d{4}$"), decreasing = TRUE)
+for (ano in as.integer(anos)) {
+  datas <- character()
+  for (arquivo in listar_extracoes(ano)) {
+    resumo <- ler_extracao(arquivo)
+    if (!extracao_completa(resumo)) {
+      message("Ignorada, faltam colunas: ", arquivo)
+      next
+    }
+    data <- sub("\\.csv$", "", basename(arquivo))
+    destino <- file.path("_site/arquivos", paste0(ano, "_", data, ".json"))
+    pronta <- file.exists(destino) &&
+      identical(jsonlite::read_json(destino)$momento, resumo$atualizado_em[1])
+    if (!pronta) {
+      montar_extracao(resumo, ano, data, destino)
+      novas <- novas + 1
+    }
+    datas <- c(datas, data)
+  }
+  if (length(datas) > 0) {
+    indice[[length(indice) + 1]] <- list(ano = ano, datas = I(datas))
+  }
+}
+if (length(indice) == 0) stop("Não há dados em dados/. Rode scripts/atualizar_dados.R.")
+
+# A versão muda a cada publicação, para o navegador não usar arquivos antigos
+jsonlite::write_json(list(versao = as.integer(Sys.time()), anos = indice),
+                     "_site/indice.json", auto_unbox = TRUE)
+message("Site gerado com ", length(indice), " ano(s); extrações montadas agora: ", novas)

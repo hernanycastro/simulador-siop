@@ -79,3 +79,19 @@ test_that("a tabela sem fonte soma as fontes e recalcula os percentuais", {
   expect_equal(pcd$perc_pago_dotacao, 1000 / 1600 * 100)
   expect_false("Fonte" %in% names(tabela_exibicao(por_po)))
 })
+
+test_that("extrações iguais são reconhecidas depois de gravadas e lidas", {
+  r <- calcular_execucao(dados)
+  arquivo <- tempfile(fileext = ".csv")
+  utils::write.csv(cbind(r, atualizado_em = "2026-12-29T13:00:00Z"), arquivo,
+                   row.names = FALSE, fileEncoding = "UTF-8")
+  lida <- ler_extracao(arquivo)
+  expect_true(extracao_completa(lida))
+  expect_true(mesmos_valores(r, lida))
+  r$total_pago[1] <- r$total_pago[1] + 1
+  expect_false(mesmos_valores(r, lida))
+})
+
+test_that("a data da extração segue o horário de Brasília", {
+  expect_equal(data_brasilia(as.POSIXct("2027-01-01 02:00", tz = "UTC")), "2026-12-31")
+})

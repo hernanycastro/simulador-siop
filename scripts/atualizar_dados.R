@@ -1,17 +1,15 @@
-# Consulta o SIOP e grava um CSV por ano em dados/.
+# Consulta o SIOP e grava cada extração em dados/ANO/AAAA-MM-DD.csv.
 # Executar na pasta do projeto: source("scripts/atualizar_dados.R")
-# Com --so-faltantes, consulta apenas os anos sem arquivo ou sem alguma coluna.
+# Com --so-faltantes, consulta apenas os anos sem extração ou sem alguma coluna.
 
 source("R/funcoes.R", encoding = "UTF-8")
-dir.create("dados", showWarnings = FALSE)
 httr::set_config(httr::config(connecttimeout = 30, timeout = 600))
 
-arquivo <- function(ano) file.path("dados", paste0(ano, ".csv"))
-anos <- ano_atual():PRIMEIRO_ANO
 incompleto <- function(ano) {
-  !file.exists(arquivo(ano)) ||
-    !all(c("Acao_cod", "Fonte_cod", "total_ploa") %in% names(utils::read.csv(arquivo(ano), nrows = 1)))
+  extracoes <- listar_extracoes(ano)
+  length(extracoes) == 0 || !extracao_completa(ler_extracao(extracoes[1]))
 }
+anos <- ano_atual():PRIMEIRO_ANO
 recente <- anos >= ano_atual() - 1 & !"--so-faltantes" %in% commandArgs(TRUE)
 anos <- anos[recente | vapply(anos, incompleto, logical(1))]
 
@@ -23,17 +21,31 @@ consultar_com_repeticao <- function(ano, tentativas = 2) {
   r
 }
 
+# O ano atual ganha uma extração por dia. Um ano encerrado só ganha outra
+# quando algum valor muda, para não acumular cópias iguais.
+salvar_extracao <- function(resumo, ano) {
+  agora <- Sys.time()
+  anteriores <- listar_extracoes(ano)
+  if (ano < ano_atual() && length(anteriores) > 0 &&
+      mesmos_valores(resumo, ler_extracao(anteriores[1]))) {
+    return("sem mudança")
+  }
+  resumo$atualizado_em <- format(agora, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+  dir.create(file.path("dados", ano), recursive = TRUE, showWarnings = FALSE)
+  utils::write.csv(resumo, file.path("dados", ano, paste0(data_brasilia(agora), ".csv")),
+                   row.names = FALSE, fileEncoding = "UTF-8")
+  "atualizado"
+}
+
 falhas <- character()
 seguidas <- 0
 for (ano in anos) {
   r <- consultar_com_repeticao(ano)
   if (!inherits(r, "error")) {
-    r$atualizado_em <- format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
-    utils::write.csv(r, arquivo(ano), row.names = FALSE, fileEncoding = "UTF-8")
-    message(ano, ": atualizado")
+    message(ano, ": ", salvar_extracao(r, ano))
     seguidas <- 0
   } else if (grepl("não retornou dados|Não há dados", conditionMessage(r)) &&
-             !file.exists(arquivo(ano))) {
+             length(listar_extracoes(ano)) == 0) {
     # Normal, por exemplo, no início do ano
     message(ano, ": sem dados no SIOP")
     seguidas <- 0
