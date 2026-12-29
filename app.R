@@ -81,15 +81,25 @@ server <- function(input, output, session) {
       downloadButton("baixar_po", "Baixar esta tabela (XLSX)"),
       h5(class = "mt-4 mb-0", TITULO_FONTE),
       p(class = "text-muted small mb-1", "Valores em R$"),
+      selectInput("fonte", "Fonte", width = "480px",
+                  choices = c("Todas as fontes" = "", listar_fontes(r$resumo)),
+                  selected = isolate(input$fonte), selectize = FALSE),
       div(class = "tabela", tableOutput("tabela_fonte")),
-      downloadButton("baixar_fonte", "Baixar esta tabela (XLSX)")
+      downloadButton("baixar_fonte", "Baixar tabela com todas as fontes (XLSX)")
     )
   })
 
   output$grafico <- renderPlot(grafico(), res = 82)
   output$tabela_po <- renderTable(tabela_exibicao(somar_fontes(sucesso()$resumo)),
                                   striped = TRUE, align = "lllrrrrrrrrr")
-  output$tabela_fonte <- renderTable(tabela_exibicao(sucesso()$resumo),
+  resumo_da_fonte <- reactive({
+    resumo <- sucesso()$resumo
+    if (isTRUE(input$fonte %in% resumo$Fonte_cod)) {
+      resumo <- resumo[resumo$Fonte_cod == input$fonte, ]
+    }
+    resumo
+  })
+  output$tabela_fonte <- renderTable(tabela_exibicao(resumo_da_fonte()),
                                      striped = TRUE, align = "llllrrrrrrrrr")
 
   output$baixar_png <- downloadHandler(

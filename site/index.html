@@ -13,6 +13,8 @@
   label { display: block; margin-bottom: 4px; }
   select { font: inherit; min-width: 180px; padding: 8px 12px; border: 1px solid #868e96; border-radius: 4px; background: #fff; color: inherit; }
   .filtros { display: flex; flex-wrap: wrap; gap: 16px 24px; }
+  .filtro-fonte { margin: 10px 0 14px; }
+  .filtro-fonte select { width: 480px; max-width: 100%; }
   h2 { font-size: 1.35rem; margin: 28px 0 0; }
   .cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
   .cartoes div { border: 1px solid #dee2e6; border-radius: 6px; padding: 14px 16px; }
@@ -82,6 +84,36 @@ const criar = (tag, texto) => Object.assign(document.createElement(tag), { textC
 
 const TEXTO = ["Ação", "PO", "Fonte", "Plano Orçamentário"];
 
+let fonteEscolhida = ""; // "" = todas
+
+// Seletor que mostra na tabela só as linhas da fonte escolhida
+function criarFiltroFonte(t, tabela) {
+  const coluna = t.colunas.indexOf("Fonte");
+  const seletor = document.createElement("select");
+  seletor.id = "fonte";
+  seletor.append(...[{ codigo: "", nome: "Todas as fontes" }, ...t.fontes].map(f => {
+    const o = criar("option", f.nome);
+    o.value = f.codigo;
+    return o;
+  }));
+  const filtrar = () => [...tabela.tBodies[0].rows].forEach((tr, i) => {
+    tr.hidden = seletor.value !== "" && t.linhas[i][coluna] !== seletor.value;
+  });
+  // Ao trocar de ano ou data, mantém a fonte se ela existir
+  if (t.fontes.some(f => f.codigo === fonteEscolhida)) seletor.value = fonteEscolhida;
+  filtrar();
+  seletor.addEventListener("change", () => {
+    fonteEscolhida = seletor.value;
+    filtrar();
+  });
+  const rotulo = criar("label", "Fonte");
+  rotulo.htmlFor = "fonte";
+  const filtro = document.createElement("div");
+  filtro.className = "filtro-fonte";
+  filtro.append(rotulo, seletor);
+  return filtro;
+}
+
 function criarTabela(t, v) {
   const celula = (tag, texto, coluna) => {
     const c = criar(tag, texto);
@@ -101,14 +133,14 @@ function criarTabela(t, v) {
   tabela.createTBody().append(...t.linhas.map(l => linha("td", l)));
   const unidade = criar("p", "Valores em R$");
   unidade.className = "unidade";
-  const link = criar("a", "Baixar esta tabela (XLSX)");
+  const link = criar("a", t.fontes ? "Baixar tabela com todas as fontes (XLSX)" : "Baixar esta tabela (XLSX)");
   link.href = t.xlsx + v;
   link.download = t.xlsx.split("/").pop();
-  link.setAttribute("aria-label", "Baixar tabela " + t.titulo + " (XLSX)");
   const botoes = document.createElement("div");
   botoes.className = "botoes";
   botoes.append(link);
-  return [criar("h3", t.titulo), unidade, tabela, botoes];
+  const filtro = t.fontes ? [criarFiltroFonte(t, tabela)] : [];
+  return [criar("h3", t.titulo), ...filtro, unidade, tabela, botoes];
 }
 
 function mostrar(d, v) {

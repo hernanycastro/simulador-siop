@@ -25,6 +25,7 @@ montar_extracao <- function(resumo, ano, data, destino) {
     list(titulo = titulo, colunas = names(t), linhas = unname(as.matrix(t)), xlsx = xlsx)
   }
   valores <- indicadores(resumo)
+  fontes <- listar_fontes(resumo)
   jsonlite::write_json(list(
     ano = ano,
     momento = momento,
@@ -33,7 +34,8 @@ montar_extracao <- function(resumo, ano, data, destino) {
                              valor = vapply(valores, formatar_reais, "")),
     tabelas = list(
       tabela(TITULO_PO, somar_fontes(resumo), planilha_po(ano, data)),
-      tabela(TITULO_FONTE, resumo, planilha_fonte(ano, data))
+      c(tabela(TITULO_FONTE, resumo, planilha_fonte(ano, data)),
+        list(fontes = data.frame(codigo = unname(fontes), nome = names(fontes))))
     ),
     png = png
   ), destino, auto_unbox = TRUE)

@@ -117,6 +117,14 @@ somar_fontes <- function(resumo) {
     adicionar_percentuais()
 }
 
+# Fontes presentes, para o seletor: nomes = "código - descrição", valores = código
+listar_fontes <- function(resumo) {
+  fontes <- unique(resumo[c("Fonte_cod", "Fonte_desc")])
+  fontes <- fontes[order(fontes$Fonte_cod), ]
+  fontes <- fontes[!duplicated(fontes$Fonte_cod), ]
+  stats::setNames(fontes$Fonte_cod, paste(fontes$Fonte_cod, "-", fontes$Fonte_desc))
+}
+
 nome_exibicao <- function(desc) {
   tem <- function(padrao) grepl(padrao, desc, ignore.case = TRUE)
   dplyr::case_when(

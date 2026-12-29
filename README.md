@@ -59,7 +59,7 @@ source("scripts/atualizar_dados.R")
 - Totais de dotação atualizada e de valor liquidado
 - Gráfico do percentual executado (PNG)
 - Duas tabelas, por ação e Plano Orçamentário: sem e com a fonte de recursos
-  (um XLSX para cada)
+  (a segunda tem um seletor de fonte; há um XLSX para cada)
 
 ## Filtros fixos
 

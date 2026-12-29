@@ -95,3 +95,12 @@ test_that("extrações iguais são reconhecidas depois de gravadas e lidas", {
 test_that("a data da extração segue o horário de Brasília", {
   expect_equal(data_brasilia(as.POSIXct("2027-01-01 02:00", tz = "UTC")), "2026-12-31")
 })
+
+test_that("o seletor lista cada fonte uma vez", {
+  outra <- dados[1, ]
+  outra$Fonte_cod <- "0100"
+  outra$Fonte_desc <- "Outra"
+  fontes <- listar_fontes(calcular_execucao(rbind(dados, outra)))
+  expect_equal(unname(fontes), c("0100", "1000"))
+  expect_equal(names(fontes)[1], "0100 - Outra")
+})
