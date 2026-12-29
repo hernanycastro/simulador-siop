@@ -7,7 +7,7 @@ UO_FNAS      <- "55901"
 ACOES        <- c("00H5", "00IN", "00TZ", "2583", "2589")
 SUBTITULOS   <- c("0001")
 PLANOS       <- c("0000", "0001", "0002")
-PRIMEIRO_ANO <- 2013L # antes de 2013 não havia Plano Orçamentário
+PRIMEIRO_ANO <- 2015L # em 2013 e 2014 as ações acima não têm a execução do BPC
 
 # TRUE, como no script original: não valida o certificado do SIOP.
 # Com FALSE, o orcamentoBR usa o certificado que acompanha o pacote.
@@ -103,8 +103,9 @@ nome_exibicao <- function(desc) {
   tem <- function(padrao) grepl(padrao, desc, ignore.case = TRUE)
   dplyr::case_when(
     # PO 0000
-    tem("Auxílio-Inclusão") ~ "AI",
+    # Antes de "AI": desde 2025 a descrição da Dataprev também cita o Auxílio-Inclusão
     tem("Processamento de Dados|Dataprev") ~ "DATAPREV",
+    tem("Auxílio-Inclusão") ~ "AI",
     tem("Idosa.*Diversas") ~ "BPC/RMV IDOSO DIVERSOS",
     tem("Deficiência.*Diversas") ~ "BPC/RMV PCD DIVERSOS",
     # PO 0001

@@ -56,3 +56,10 @@ test_that("o gráfico omite planos zerados e comporta mais de 110%", {
 test_that("valores aparecem no formato brasileiro", {
   expect_equal(formatar_reais(1234567.8), "R$ 1.234.567,80")
 })
+
+test_that("Dataprev não é confundida com Auxílio-Inclusão", {
+  expect_equal(nome_exibicao(c(
+    "Processamento de Dados do BPC, da RMV e do Auxílio-Inclusão",
+    "Auxílio-Inclusão às Pessoas com Deficiência"
+  )), c("DATAPREV", "AI"))
+})
