@@ -31,7 +31,8 @@ A rotina `.github/workflows/site.yml` roda todo dia por volta das 6h17 (horário
 de Brasília):
 
 1. `scripts/atualizar_dados.R` consulta o SIOP e grava um CSV por ano em `dados/`.
-   Atualiza o ano atual e o anterior; os demais só são consultados se faltarem.
+   Atualiza o ano atual e o anterior; os demais só são consultados se faltarem
+   ou estiverem sem alguma coluna.
 2. `scripts/gerar_site.R` monta o site com gráficos, planilhas e tabelas.
 3. O GitHub Pages publica o resultado.
 

@@ -81,6 +81,7 @@ calcular_execucao <- function(dados) {
     ) |>
     dplyr::group_by(PlanoOrcamentario_cod, PlanoOrcamentario_desc) |>
     dplyr::summarise(
+      total_ploa = sum(ploa, na.rm = TRUE),
       total_loa = sum(loa, na.rm = TRUE),
       total_loa_mais_credito = sum(loa_mais_credito, na.rm = TRUE),
       total_empenhado = sum(empenhado, na.rm = TRUE),
@@ -232,6 +233,7 @@ tabela_exibicao <- function(resumo) {
   data.frame(
     "PO" = resumo$PlanoOrcamentario_cod,
     "Plano Orçamentário" = resumo$PlanoOrcamentario_desc,
+    "PLOA" = formatar_reais(resumo$total_ploa),
     "LOA" = formatar_reais(resumo$total_loa),
     "Dotação atualizada" = formatar_reais(resumo$total_loa_mais_credito),
     "Empenhado" = formatar_reais(resumo$total_empenhado),

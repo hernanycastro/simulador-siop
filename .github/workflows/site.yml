@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["dados/**", "site/**", "scripts/gerar_site.R", "R/**"]
+    paths: ["dados/**", "site/**", "scripts/**", "R/**"]
 
 permissions:
   contents: write
@@ -37,15 +37,13 @@ jobs:
         with:
           packages: any::dplyr, any::tidyr, any::ggplot2, any::writexl, any::jsonlite, any::httr, any::orcamentoBR
 
-      # Em um push, só republica o site com os dados já salvos
+      # Em um push, consulta só os anos que faltam ou estão incompletos
       - name: Consultar o SIOP
         id: siop
-        if: github.event_name != 'push'
         continue-on-error: true
-        run: Rscript scripts/atualizar_dados.R
+        run: Rscript scripts/atualizar_dados.R ${{ github.event_name == 'push' && '--so-faltantes' || '' }}
 
       - name: Salvar os dados
-        if: github.event_name != 'push'
         run: |
           mkdir -p dados
           git add dados
