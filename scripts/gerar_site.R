@@ -8,6 +8,8 @@ unlink("_site", recursive = TRUE)
 dir.create("_site/arquivos", recursive = TRUE)
 file.copy("site/index.html", "_site/index.html")
 
+versao <- as.integer(Sys.time()) # muda a cada publicação
+
 anos <- lapply(arquivos, function(a) {
   ano <- as.integer(sub("\\.csv$", "", basename(a)))
   resumo <- utils::read.csv(a, encoding = "UTF-8",
@@ -35,6 +37,7 @@ anos <- lapply(arquivos, function(a) {
                              valor = vapply(valores, formatar_reais, "")),
     colunas = names(tabela),
     linhas = unname(as.matrix(tabela)),
+    versao = versao,
     xlsx = xlsx,
     png = png
   )

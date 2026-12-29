@@ -63,18 +63,18 @@ function mostrar(d) {
     c.append(criar("span", i.rotulo), criar("strong", i.valor));
     return c;
   }));
+  // A versão evita que o navegador mostre arquivos antigos guardados em cache
+  const v = "?v=" + d.versao;
   const tem = Boolean(d.png);
   $("#grafico").hidden = $("#png").hidden = !tem;
   $("#sem-grafico").hidden = tem;
   if (tem) {
-    // A versão evita que o navegador mostre um gráfico antigo guardado em cache
-    const v = "?v=" + encodeURIComponent(d.atualizado_em);
     $("#grafico img").src = d.png + v;
     $("#grafico img").alt = "Percentual da dotação empenhado, liquidado e pago por Plano Orçamentário em " + d.ano + ". Valores na tabela abaixo.";
     $("#png").href = d.png + v;
     $("#png").download = d.png.split("/").pop();
   }
-  $("#xlsx").href = d.xlsx + "?v=" + encodeURIComponent(d.atualizado_em);
+  $("#xlsx").href = d.xlsx + v;
   $("#xlsx").download = d.xlsx.split("/").pop();
   $("thead tr").replaceChildren(...d.colunas.map(c => criar("th", c)));
   $("tbody").replaceChildren(...d.linhas.map(l => {
