@@ -28,7 +28,7 @@ anos <- lapply(arquivos, function(a) {
   png <- paste0("arquivos/distribuicao_percentual_gastos_", ano, ".png")
   if (nrow(dados_grafico(resumo)) > 0) {
     ggplot2::ggsave(file.path("_site", png), criar_grafico(resumo, ano, quando),
-                    width = 11, height = 6.2, dpi = 200, device = "png", bg = "white")
+                    width = 11, height = 5, dpi = 200, device = "png", bg = "white")
   } else {
     png <- NULL
   }

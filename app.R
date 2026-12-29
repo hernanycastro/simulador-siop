@@ -71,7 +71,8 @@ server <- function(input, output, session) {
       h4(paste("Exercício", r$ano)),
       div(class = "row",
           Map(indicador, names(indicadores(r$resumo)), indicadores(r$resumo))),
-      plotOutput("grafico", height = "560px"),
+      div(class = "mx-auto", style = "max-width: 900px",
+          plotOutput("grafico", height = "410px")),
       div(class = "d-flex gap-2 my-3",
           downloadButton("baixar_png", "Baixar gráfico (PNG)"),
           downloadButton("baixar_xlsx", "Baixar tabela (XLSX)")),
@@ -80,14 +81,14 @@ server <- function(input, output, session) {
     )
   })
 
-  output$grafico <- renderPlot(grafico(), res = 96)
+  output$grafico <- renderPlot(grafico(), res = 82)
   output$tabela <- renderTable(tabela_exibicao(sucesso()$resumo),
                                striped = TRUE, align = "lllrrrrrrrrr")
 
   output$baixar_png <- downloadHandler(
     filename = function() paste0("distribuicao_percentual_gastos_", sucesso()$ano, ".png"),
     content = function(file) {
-      ggplot2::ggsave(file, grafico(), width = 11, height = 6.2, dpi = 300,
+      ggplot2::ggsave(file, grafico(), width = 11, height = 5, dpi = 300,
                       device = "png", bg = "white")
     }
   )
