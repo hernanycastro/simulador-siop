@@ -22,9 +22,6 @@ anos <- lapply(arquivos, function(a) {
   quando <- as.POSIXct(resumo$atualizado_em[1], format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
   resumo$atualizado_em <- NULL
 
-  xlsx <- paste0("arquivos/liquidado_bpc_", ano, ".xlsx")
-  salvar_planilha(resumo, file.path("_site", xlsx))
-
   png <- paste0("arquivos/distribuicao_percentual_gastos_", ano, ".png")
   if (nrow(dados_grafico(resumo)) > 0) {
     ggplot2::ggsave(file.path("_site", png), criar_grafico(resumo, ano, quando),
@@ -34,18 +31,22 @@ anos <- lapply(arquivos, function(a) {
   }
 
   valores <- indicadores(resumo)
-  tabela <- function(titulo, dados) {
+  tabela <- function(titulo, dados, planilha) {
+    xlsx <- paste0("arquivos/", planilha)
+    writexl::write_xlsx(dados, file.path("_site", xlsx))
     t <- tabela_exibicao(dados)
-    list(titulo = titulo, colunas = names(t), linhas = unname(as.matrix(t)))
+    list(titulo = titulo, colunas = names(t), linhas = unname(as.matrix(t)), xlsx = xlsx)
   }
   list(
     ano = ano,
     atualizado_em = format(quando, "%d/%m/%Y às %H:%M", tz = "America/Sao_Paulo"),
     indicadores = data.frame(rotulo = names(valores),
                              valor = vapply(valores, formatar_reais, "")),
-    tabelas = list(tabela(TITULO_PO, somar_fontes(resumo)), tabela(TITULO_FONTE, resumo)),
+    tabelas = list(
+      tabela(TITULO_PO, somar_fontes(resumo), planilha_po(ano)),
+      tabela(TITULO_FONTE, resumo, planilha_fonte(ano))
+    ),
     versao = versao,
-    xlsx = xlsx,
     png = png
   )
 })

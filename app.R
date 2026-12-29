@@ -74,14 +74,15 @@ server <- function(input, output, session) {
       div(class = "mx-auto", style = "max-width: 900px",
           plotOutput("grafico", height = "410px")),
       div(class = "d-flex gap-2 my-3",
-          downloadButton("baixar_png", "Baixar gráfico (PNG)"),
-          downloadButton("baixar_xlsx", "Baixar tabela (XLSX)")),
+          downloadButton("baixar_png", "Baixar gráfico (PNG)")),
       h5(class = "mt-4 mb-0", TITULO_PO),
       p(class = "text-muted small mb-1", "Valores em R$"),
       div(class = "tabela", tableOutput("tabela_po")),
+      downloadButton("baixar_po", "Baixar esta tabela (XLSX)"),
       h5(class = "mt-4 mb-0", TITULO_FONTE),
       p(class = "text-muted small mb-1", "Valores em R$"),
-      div(class = "tabela", tableOutput("tabela_fonte"))
+      div(class = "tabela", tableOutput("tabela_fonte")),
+      downloadButton("baixar_fonte", "Baixar esta tabela (XLSX)")
     )
   })
 
@@ -98,9 +99,13 @@ server <- function(input, output, session) {
                       device = "png", bg = "white")
     }
   )
-  output$baixar_xlsx <- downloadHandler(
-    filename = function() paste0("liquidado_bpc_", sucesso()$ano, ".xlsx"),
-    content = function(file) salvar_planilha(sucesso()$resumo, file)
+  output$baixar_po <- downloadHandler(
+    filename = function() planilha_po(sucesso()$ano),
+    content = function(file) writexl::write_xlsx(somar_fontes(sucesso()$resumo), file)
+  )
+  output$baixar_fonte <- downloadHandler(
+    filename = function() planilha_fonte(sucesso()$ano),
+    content = function(file) writexl::write_xlsx(sucesso()$resumo, file)
   )
 }
 

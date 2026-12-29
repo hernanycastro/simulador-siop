@@ -272,12 +272,9 @@ tabela_exibicao <- function(resumo) {
   tabela
 }
 
-# As duas tabelas mostradas no app, no site e na planilha (uma aba para cada)
+# As duas tabelas mostradas no app e no site, cada uma com sua planilha
 TITULO_PO    <- "Por Plano Orçamentário"
 TITULO_FONTE <- "Por Plano Orçamentário e fonte"
 
-salvar_planilha <- function(resumo, arquivo) {
-  writexl::write_xlsx(
-    list("Por PO" = somar_fontes(resumo), "Por PO e fonte" = resumo), arquivo
-  )
-}
+planilha_po    <- function(ano) paste0("liquidado_bpc_", ano, ".xlsx")
+planilha_fonte <- function(ano) paste0("liquidado_bpc_por_fonte_", ano, ".xlsx")
