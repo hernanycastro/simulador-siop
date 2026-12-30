@@ -31,7 +31,9 @@ O site mostra os mesmos resultados no navegador, sem precisar do R:
 <https://hernanycastro.github.io/simulador-siop/>
 
 A rotina `.github/workflows/site.yml` roda todo dia por volta das 6h17 (horário
-de Brasília):
+de Brasília). O GitHub pode atrasar ou descartar um horário; por isso há outros
+ao longo do dia (até 15h38), que só consultam o SIOP se o site ainda não tiver a
+extração do dia. Para atualizar na hora: **Actions > Atualizar site > Run workflow**.
 
 1. `scripts/atualizar_dados.R` consulta o SIOP e grava cada extração em
    `dados/ANO/AAAA-MM-DD.csv`. O ano atual ganha uma extração por dia; o ano
