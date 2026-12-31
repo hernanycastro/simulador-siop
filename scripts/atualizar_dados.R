@@ -59,6 +59,18 @@ for (ano in anos) {
     }
   }
 }
+# No início do ano, o SIOP pode ainda não ter o novo exercício. Se o ano anterior
+# foi consultado normalmente, isso não é tratado como falha.
+novo <- ano_atual()
+if (identical(as.integer(falhas), novo) && length(listar_extracoes(novo)) == 0 &&
+    (novo - 1L) %in% anos) {
+  message(novo, ": ainda sem dados; nova tentativa na próxima consulta.")
+  falhas <- character()
+}
 if (length(falhas) > 0) {
   stop("Não foi possível atualizar: ", paste(falhas, collapse = ", "), call. = FALSE)
+}
+# Indica à rotina do GitHub que a consulta do dia já foi feita, mesmo sem mudanças
+if (!"--so-faltantes" %in% commandArgs(TRUE)) {
+  writeLines(data_brasilia(Sys.time()), "dados/ultima_consulta.txt")
 }

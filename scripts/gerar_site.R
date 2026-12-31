@@ -67,6 +67,9 @@ for (ano in as.integer(anos)) {
 if (length(indice) == 0) stop("Não há dados em dados/. Rode scripts/atualizar_dados.R.")
 
 # A versão muda a cada publicação, para o navegador não usar arquivos antigos
-jsonlite::write_json(list(versao = as.integer(Sys.time()), anos = indice),
-                     "_site/indice.json", auto_unbox = TRUE)
+consulta <- "dados/ultima_consulta.txt"
+jsonlite::write_json(list(versao = as.integer(Sys.time()),
+                          consultado_em = if (file.exists(consulta)) readLines(consulta)[1],
+                          anos = indice),
+                     "_site/indice.json", auto_unbox = TRUE, null = "null")
 message("Site gerado com ", length(indice), " ano(s); extrações montadas agora: ", novas)

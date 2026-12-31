@@ -2,14 +2,19 @@ name: Atualizar site
 
 on:
   schedule:
-    # O GitHub pode atrasar ou descartar um horário. Os seguintes só consultam o
-    # SIOP se o site ainda não tiver a extração do dia (veja o job "verificar").
-    - cron: "17 9 * * *" # 6h17 em Brasília
-    - cron: "43 9 * * *" # 6h43
-    - cron: "23 10 * * *" # 7h23
-    - cron: "37 11 * * *" # 8h37
-    - cron: "52 14 * * *" # 11h52
-    - cron: "38 18 * * *" # 15h38
+    # O GitHub costuma atrasar estes horários em 5 a 6 horas, e pode descartar
+    # algum. Por isso há vários, a partir da madrugada: vale o primeiro que chegar
+    # depois das 5h de Brasília; os demais são pulados pelo job "verificar".
+    # Horários em UTC (Brasília = UTC - 3).
+    - cron: "23 3 * * *"
+    - cron: "23 4 * * *"
+    - cron: "23 5 * * *"
+    - cron: "23 6 * * *"
+    - cron: "23 7 * * *"
+    - cron: "17 9 * * *"
+    - cron: "37 11 * * *"
+    - cron: "52 14 * * *"
+    - cron: "38 18 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -31,7 +36,7 @@ jobs:
     outputs:
       rodar: ${{ steps.dia.outputs.rodar }}
     steps:
-      - name: Ver se o site já tem a extração do dia
+      - name: Ver se falta a consulta do dia
         id: dia
         env:
           EVENTO: ${{ github.event_name }}
@@ -39,13 +44,15 @@ jobs:
         run: |
           hoje=$(TZ=America/Sao_Paulo date +%F)
           rodar=true
-          if [ "$EVENTO" = schedule ] &&
-             curl -fsSL --max-time 60 "$INDICE?v=$GITHUB_RUN_ID" -o indice.json &&
-             jq -e --arg hoje "$hoje" \
-               'any(.anos[]; (.ano | tostring) == $hoje[:4] and (.datas | index($hoje)))' indice.json; then
-            rodar=false
+          if [ "$EVENTO" = schedule ]; then
+            if [ "$(TZ=America/Sao_Paulo date +%-H)" -lt 5 ]; then
+              rodar=false
+            elif curl -fsSL --max-time 60 "$INDICE?v=$GITHUB_RUN_ID" -o indice.json &&
+                 jq -e --arg hoje "$hoje" '.consultado_em == $hoje' indice.json; then
+              rodar=false
+            fi
           fi
-          echo "Extração de $hoje: rodar=$rodar"
+          echo "Consulta de $hoje: rodar=$rodar"
           echo "rodar=$rodar" >> "$GITHUB_OUTPUT"
 
   site:
